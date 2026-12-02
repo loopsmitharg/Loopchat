@@ -241,9 +241,14 @@ async function main() {
   }
 
   const out = path.resolve("storage/todo-trabajo-setup.json");
-  fs.mkdirSync(path.dirname(out), { recursive: true }); // en la imagen de producción no existe storage/
-  fs.writeFileSync(out, JSON.stringify({ generatedAt: new Date().toISOString(), ...report }, null, 2));
-  log("informe:", out);
+  try {
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify({ generatedAt: new Date().toISOString(), ...report }, null, 2));
+    log("informe:", out);
+  } catch (e) {
+    // en la imagen de producción /app no es escribible: el informe es opcional, la configuración ya quedó aplicada
+    log("informe no guardado:", (e as Error).message);
+  }
   await getPool().end();
 }
 
