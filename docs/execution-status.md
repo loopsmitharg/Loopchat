@@ -23,6 +23,11 @@ Leyenda: `IMPLEMENTED` código completo · `VERIFIED_LOCAL` pruebas locales auto
 | 12 QA, seguridad, responsive | VERIFIED_LOCAL | Pruebas reales listadas en `qa-final.md` |
 | 13 Ship V1 | **VERIFIED_LOCAL / BLOCKED_EXTERNAL** (no `SHIPPED`) | Despliegue y validación real requieren VPS, dominio, Meta y claves IA |
 
+## Envío en varios mensajes (2026-12-02) — commit `122ae75`
+
+- Opción por bot "Enviar en varios mensajes" (`personality.splitMessages`, apagada por defecto): cada bloque separado por una línea en blanco es un mensaje aparte (máx. 6), pausa de 1,2 a 4 s según el largo, se corta si una persona toma la conversación. Activada en los 7 bots de Todo Trabajo (equipo v11).
+- Local: unit 173/173, integración de bots 49/49, simulaciones 24/24, flujos con IA real OK. VPS: backup `~/pre-bots-20261202-214424.dump`, rebuild, setup, health 200. **Pendiente:** prueba real por WhatsApp y captura del interruptor en el panel.
+
 ## Todo Trabajo: flujos Kit CV / Escáner ATS / Entrevista (2026-12-02) — commit `04dc5c2`
 
 - Especialista en CV (Alex) con flujo fijo y fichas textuales; precios cargados: Kit CV $17.975, Escáner ATS $6.975, Entrenamiento de Entrevista $24.999. Estilo compacto en los 7 bots.
