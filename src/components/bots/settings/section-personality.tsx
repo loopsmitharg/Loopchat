@@ -187,6 +187,7 @@ export function PersonalitySection({ bot, canEdit, onSaved }: SectionProps) {
             </Field>
           </div>
           <Toggle checked={p.matchCustomerLanguage} disabled={!canEdit} onChange={(v) => set("matchCustomerLanguage", v)} label="Responder en el idioma del cliente" description="Si el cliente escribe en otro idioma, el bot le contesta en ese idioma." />
+          <Toggle checked={p.splitMessages} disabled={!canEdit} onChange={(v) => set("splitMessages", v)} label="Enviar en varios mensajes" description="Como una persona: la respuesta sale en 2 o 3 mensajes cortos, con una pausa breve entre cada uno." />
           <div className="grid gap-4 md:grid-cols-2">
             <PhraseList label="Expresiones preferidas" value={p.preferredTerms} onChange={(v) => set("preferredTerms", v)} disabled={!canEdit} placeholder="Ej.: ¡Con gusto!" max={30} maxLength={60} />
             <PhraseList label="Palabras o expresiones prohibidas" value={p.forbiddenTerms} onChange={(v) => set("forbiddenTerms", v)} disabled={!canEdit} placeholder="Ej.: barato" max={30} maxLength={60} />

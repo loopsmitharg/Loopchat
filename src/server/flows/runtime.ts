@@ -12,6 +12,7 @@ import { enqueue } from "../jobs/queue";
 import { log } from "../log";
 import { loadProviderForTenant } from "../services/ai-connections";
 import { retryOutbound, sendOutbound } from "../services/outbound";
+import { splitIntoMessages, typingDelayMs } from "@/lib/message-split";
 import { completeAiCall, getPlanState, isOperational, reserveAiCall } from "../services/usage";
 import { AiOutputInvalid, applyOpportunity, BotAuthorityLost, runAiTurn, type BotAuthority, type TurnLog } from "./ai-turn";
 import { drainPendingMessage } from "./trigger";
@@ -76,12 +77,22 @@ export function makeRuntimeEffects(run: RunRow, bot: typeof bots.$inferSelect, s
       return isOperational(plan);
     },
     async sendMessage(text, key) {
-      const res = await sendOutbound(ctx, { conversationId: run.conversationId, text, idempotencyKey: `bot:${key}`, origin: { botId: bot.id, versionId: run.versionId, runId: run.id } }).catch((e) => {
-        throw new FlowStepError((e as Error).message, (e as { status?: number }).status === 502);
-      });
-      if (res.duplicate && res.status === "failed") await retryOutbound(ctx, res.messageId);
+      // varios mensajes: cada parte con su clave de idempotencia (un reintento no reenvía las ya mandadas)
+      const parts = settings.config.personality.splitMessages ? splitIntoMessages(text) : [text];
+      let sent = false;
+      for (const [i, part] of parts.entries()) {
+        if (i > 0) {
+          await new Promise((r) => setTimeout(r, typingDelayMs(part)));
+          if (!(await this.stillInControl())) break; // una persona tomó la conversación durante la pausa
+        }
+        const res = await sendOutbound(ctx, { conversationId: run.conversationId, text: part, idempotencyKey: i === 0 ? `bot:${key}` : `bot:${key}:p${i}`, origin: { botId: bot.id, versionId: run.versionId, runId: run.id } }).catch((e) => {
+          throw new FlowStepError((e as Error).message, (e as { status?: number }).status === 502);
+        });
+        if (res.duplicate && res.status === "failed") await retryOutbound(ctx, res.messageId);
+        if (!res.skipped) sent = true;
+      }
       // un bot respondió: se reinicia la racha de derivaciones seguidas (protección contra bucles)
-      if (!res.skipped) await db.update(conversations).set({ botState: sql`${conversations.botState} - 'transferStreak'` }).where(and(eq(conversations.id, run.conversationId), sql`${conversations.botState} ? 'transferStreak'`));
+      if (sent) await db.update(conversations).set({ botState: sql`${conversations.botState} - 'transferStreak'` }).where(and(eq(conversations.id, run.conversationId), sql`${conversations.botState} ? 'transferStreak'`));
     },
     async sendAttachment(a, key) {
       // la foto es complementaria: si falla no se reintenta toda la ejecución

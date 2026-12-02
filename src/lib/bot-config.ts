@@ -46,6 +46,8 @@ export const personalityConfigSchema = z.object({
   emojis: z.enum(EMOJI_LEVELS).default("few"),
   language: z.enum(["es", "en", "pt"]).default("es"),
   matchCustomerLanguage: z.boolean().default(true),
+  /** Manda la respuesta en varios mensajes cortos (un bloque por mensaje), con pausas como una persona. */
+  splitMessages: z.boolean().default(false),
   /** Mensaje fijo de bienvenida/presentación al primer contacto (vacío = sin bienvenida). */
   welcomeMessage: z.string().trim().max(500).default(""),
   /** null en las dimensiones nuevas = no se define (comportamiento anterior o el de la marca). */
