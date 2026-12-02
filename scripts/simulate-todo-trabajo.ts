@@ -44,6 +44,9 @@ const SCENARIOS: { id: string; name: string; messages: string[]; expect: Expect 
   // "hablar con alguien" es un pedido genérico: primero atiende el bot (no deriva al instante)
   { id: "S19", name: "Pedido genérico de contacto", messages: ["Hola quiero hablar con alguien de todo trabajo"], expect: { bots: ["Recepción Todo Trabajo"], human: false } },
   { id: "S20", name: "Problema con la app", messages: ["Quiero hablar con alguien, toqué algo de la app y no puedo avanzar"], expect: { bots: ["Atención y Soporte Todo Trabajo"] } },
+  { id: "S21", name: "Kit CV", messages: ["Hola, quiero el Kit CV para profesionalizar mi CV"], expect: { bots: ["Especialista en CV e IA"], catalogHas: "Kit CV Profesional ATS" } },
+  { id: "S22", name: "Escáner ATS", messages: ["Quiero el escáner ATS de mi CV"], expect: { bots: ["Especialista en CV e IA"], catalogHas: "Escáner ATS" } },
+  { id: "S23", name: "Entrenamiento de entrevista", messages: ["Quiero un entrenamiento de entrevista laboral"], expect: { bots: ["Especialista en CV e IA"], catalogHas: "Entrenamiento de Entrevista" } },
 ];
 
 async function main() {

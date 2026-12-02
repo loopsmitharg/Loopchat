@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-23T00:21:41.239Z",
+  "generatedAt": "2026-12-02T17:05:36.450Z",
   "ai": "IA SIMULADA del simulador de Loopchat (determinista; no es un modelo real)",
   "teamId": "d0fa0190-2497-4473-8332-87a434de1e74",
   "results": [
@@ -225,7 +225,7 @@
         },
         {
           "kind": "system",
-          "text": "Productos consultados: Servicio: Escaneo y Diagnóstico de CV (Filtro ATS) (precio: no informado; stock: sin especificar) · Servicio: Profesionalización y Armado de CV en Formato ATS (precio: no informado; stock: sin especificar) · Suite CV: ATS Check (diagnóstico técnico) (precio: no informado; stock: sin especificar) · Pack Avanzado — 10 créditos (Suite CV) (precio: 10000; stock: sin especificar) · Pack Intermedio — 6 créditos (Suite CV) (precio: 7000; stock: sin especificar)"
+          "text": "Productos consultados: Kit CV Profesional ATS (precio: 17975; stock: sin especificar) · Escáner ATS (precio: 6975; stock: sin especificar) · Suite CV: ATS Check (diagnóstico técnico) (precio: no informado; stock: sin especificar) · Pack Avanzado — 10 créditos (Suite CV) (precio: 10000; stock: sin especificar) · Pack Intermedio — 6 créditos (Suite CV) (precio: 7000; stock: sin especificar)"
         },
         {
           "kind": "action",
@@ -233,7 +233,7 @@
         },
         {
           "kind": "bot",
-          "text": "(IA simulada · trato: vos) Tenemos Servicio: Escaneo y Diagnóstico de CV (Filtro ATS): no tengo el precio cargado; si querés lo consulto con el equipo."
+          "text": "(IA simulada · trato: vos, muy breve) Tenemos Kit CV Profesional ATS: el precio es ARS 17.975."
         }
       ],
       "opportunities": [
@@ -249,8 +249,8 @@
           "### 2.2. Servicios de Optimización de Perfil y Consultoría de Carrera\nServicios personalizados orientados a maximizar la tasa de contacto en entrevistas laboral"
         ],
         "catalog": [
-          "Servicio: Escaneo y Diagnóstico de CV (Filtro ATS) — precio NO INFORMADO",
-          "Servicio: Profesionalización y Armado de CV en Formato ATS — precio NO INFORMADO",
+          "Kit CV Profesional ATS — 17975",
+          "Escáner ATS — 6975",
           "Suite CV: ATS Check (diagnóstico técnico) — precio NO INFORMADO",
           "Pack Avanzado — 10 créditos (Suite CV) — 10000",
           "Pack Intermedio — 6 créditos (Suite CV) — 7000"
@@ -324,7 +324,7 @@
         },
         {
           "kind": "bot",
-          "text": "(IA simulada · trato: vos) Tenemos Suite CV: Generador de CV corregido en PDF formato Harvard (5 créditos): no tengo el precio cargado; si querés lo consulto con el equipo."
+          "text": "(IA simulada · trato: vos, muy breve) Tenemos Suite CV: Generador de CV corregido en PDF formato Harvard (5 créditos): no tengo el precio cargado; si querés lo consulto con el equipo."
         }
       ],
       "opportunities": [],
@@ -901,7 +901,7 @@
         },
         {
           "kind": "system",
-          "text": "Productos consultados: Suite CV: ATS Check (diagnóstico técnico) (precio: no informado; stock: sin especificar) · Suite CV: Carta de presentación con IA (1 crédito) (precio: no informado; stock: sin especificar) · Suite CV: Generador de CV corregido en PDF formato Harvard (5 créditos) (precio: no informado; stock: sin especificar) · Suite CV: CV Quality & Job Match con IA (1 crédito) (precio: no informado; stock: sin especificar) · Servicio: Profesionalización y Armado de CV en Formato ATS (precio: no informado; stock: sin especificar)"
+          "text": "Productos consultados: Kit CV Profesional ATS (precio: 17975; stock: sin especificar) · Suite CV: ATS Check (diagnóstico técnico) (precio: no informado; stock: sin especificar) · Suite CV: Carta de presentación con IA (1 crédito) (precio: no informado; stock: sin especificar) · Suite CV: Generador de CV corregido en PDF formato Harvard (5 créditos) (precio: no informado; stock: sin especificar) · Suite CV: CV Quality & Job Match con IA (1 crédito) (precio: no informado; stock: sin especificar)"
         },
         {
           "kind": "action",
@@ -909,7 +909,7 @@
         },
         {
           "kind": "bot",
-          "text": "(IA simulada · trato: vos) Tenemos Suite CV: ATS Check (diagnóstico técnico): no tengo el precio cargado; si querés lo consulto con el equipo."
+          "text": "(IA simulada · trato: vos, muy breve) Tenemos Kit CV Profesional ATS: el precio es ARS 17.975."
         },
         {
           "kind": "user",
@@ -1763,6 +1763,279 @@
           "## 5. Directorio de Servicios Profesionales Independientes\n\nUn mercado interno (*marketplace* de servicios sin comisiones de intermediación) donde los candidato"
         ],
         "catalog": []
+      }
+    },
+    {
+      "id": "S21",
+      "name": "Kit CV",
+      "verdict": "PASS",
+      "note": null,
+      "checks": [
+        {
+          "check": "bots que responden = [\"Especialista en CV e IA\"]",
+          "ok": true
+        },
+        {
+          "check": "catálogo provisto incluye \"Kit CV Profesional ATS\"",
+          "ok": true
+        }
+      ],
+      "turns": [
+        {
+          "message": "Hola, quiero el Kit CV para profesionalizar mi CV",
+          "activeBot": "Especialista en CV e IA",
+          "previousBot": "Recepción Todo Trabajo",
+          "transfer": [
+            {
+              "reason": "Palabra clave (Palabras: cv, curriculum, curriculo…)",
+              "kind": "keyword"
+            }
+          ],
+          "aiCalled": true,
+          "routeAi": false,
+          "tools": [
+            "classify",
+            "use_knowledge",
+            "use_catalog",
+            "create_opportunity"
+          ],
+          "blocked": [],
+          "handoff": null,
+          "pipeline": "C · Servicios de CV y Carrera",
+          "stage": "Nuevo interesado",
+          "actions": [
+            "Crearía oportunidad \"Hola, quiero el Kit CV para profesionalizar mi CV\" en etapa \"Nuevo interesado\" (pipeline \"C · Servicios de CV y Carrera\")"
+          ]
+        }
+      ],
+      "events": [
+        {
+          "kind": "user",
+          "text": "Hola, quiero el Kit CV para profesionalizar mi CV"
+        },
+        {
+          "kind": "action",
+          "text": "Derivación interna: Recepción Todo Trabajo → Especialista en CV e IA (Palabra clave (Palabras: cv, curriculum, curriculo…))"
+        },
+        {
+          "kind": "system",
+          "text": "IA simulada (sin llamar al proveedor)"
+        },
+        {
+          "kind": "system",
+          "text": "Conocimiento usado: Todo Trabajo — CV, ATS y herramientas de IA"
+        },
+        {
+          "kind": "system",
+          "text": "Productos consultados: Kit CV Profesional ATS (precio: 17975; stock: sin especificar) · Suite CV: ATS Check (diagnóstico técnico) (precio: no informado; stock: sin especificar) · Suite CV: Carta de presentación con IA (1 crédito) (precio: no informado; stock: sin especificar) · Suite CV: Generador de CV corregido en PDF formato Harvard (5 créditos) (precio: no informado; stock: sin especificar) · Suite CV: CV Quality & Job Match con IA (1 crédito) (precio: no informado; stock: sin especificar)"
+        },
+        {
+          "kind": "action",
+          "text": "Crearía oportunidad \"Hola, quiero el Kit CV para profesionalizar mi CV\" en etapa \"Nuevo interesado\" (pipeline \"C · Servicios de CV y Carrera\")"
+        },
+        {
+          "kind": "bot",
+          "text": "(IA simulada · trato: vos, muy breve) Tenemos Kit CV Profesional ATS: el precio es ARS 17.975."
+        }
+      ],
+      "opportunities": [
+        {
+          "stageId": "6d13d828-0893-4693-af04-9cb34473a8ca",
+          "title": "Hola, quiero el Kit CV para profesionalizar mi CV",
+          "stageName": "Nuevo interesado",
+          "pipelineName": "C · Servicios de CV y Carrera"
+        }
+      ],
+      "providedToAi": {
+        "knowledge": [
+          "### 2.2. Servicios de Optimización de Perfil y Consultoría de Carrera\nServicios personalizados orientados a maximizar la tasa de contacto en entrevistas laboral"
+        ],
+        "catalog": [
+          "Kit CV Profesional ATS — 17975",
+          "Suite CV: ATS Check (diagnóstico técnico) — precio NO INFORMADO",
+          "Suite CV: Carta de presentación con IA (1 crédito) — precio NO INFORMADO",
+          "Suite CV: Generador de CV corregido en PDF formato Harvard (5 créditos) — precio NO INFORMADO",
+          "Suite CV: CV Quality & Job Match con IA (1 crédito) — precio NO INFORMADO"
+        ]
+      }
+    },
+    {
+      "id": "S22",
+      "name": "Escáner ATS",
+      "verdict": "PASS",
+      "note": null,
+      "checks": [
+        {
+          "check": "bots que responden = [\"Especialista en CV e IA\"]",
+          "ok": true
+        },
+        {
+          "check": "catálogo provisto incluye \"Escáner ATS\"",
+          "ok": true
+        }
+      ],
+      "turns": [
+        {
+          "message": "Quiero el escáner ATS de mi CV",
+          "activeBot": "Especialista en CV e IA",
+          "previousBot": "Recepción Todo Trabajo",
+          "transfer": [
+            {
+              "reason": "Palabra clave (Palabras: cv, curriculum, curriculo…)",
+              "kind": "keyword"
+            }
+          ],
+          "aiCalled": true,
+          "routeAi": false,
+          "tools": [
+            "classify",
+            "use_catalog",
+            "create_opportunity"
+          ],
+          "blocked": [],
+          "handoff": null,
+          "pipeline": "C · Servicios de CV y Carrera",
+          "stage": "Nuevo interesado",
+          "actions": [
+            "Crearía oportunidad \"Quiero el escáner ATS de mi CV\" en etapa \"Nuevo interesado\" (pipeline \"C · Servicios de CV y Carrera\")"
+          ]
+        }
+      ],
+      "events": [
+        {
+          "kind": "user",
+          "text": "Quiero el escáner ATS de mi CV"
+        },
+        {
+          "kind": "action",
+          "text": "Derivación interna: Recepción Todo Trabajo → Especialista en CV e IA (Palabra clave (Palabras: cv, curriculum, curriculo…))"
+        },
+        {
+          "kind": "system",
+          "text": "IA simulada (sin llamar al proveedor)"
+        },
+        {
+          "kind": "system",
+          "text": "Productos consultados: Escáner ATS (precio: 6975; stock: sin especificar) · Kit CV Profesional ATS (precio: 17975; stock: sin especificar) · Suite CV: ATS Check (diagnóstico técnico) (precio: no informado; stock: sin especificar) · Pack Avanzado — 10 créditos (Suite CV) (precio: 10000; stock: sin especificar) · Pack Intermedio — 6 créditos (Suite CV) (precio: 7000; stock: sin especificar)"
+        },
+        {
+          "kind": "action",
+          "text": "Crearía oportunidad \"Quiero el escáner ATS de mi CV\" en etapa \"Nuevo interesado\" (pipeline \"C · Servicios de CV y Carrera\")"
+        },
+        {
+          "kind": "bot",
+          "text": "(IA simulada · trato: vos, muy breve) Tenemos Escáner ATS: el precio es ARS 6.975."
+        }
+      ],
+      "opportunities": [
+        {
+          "stageId": "6d13d828-0893-4693-af04-9cb34473a8ca",
+          "title": "Quiero el escáner ATS de mi CV",
+          "stageName": "Nuevo interesado",
+          "pipelineName": "C · Servicios de CV y Carrera"
+        }
+      ],
+      "providedToAi": {
+        "knowledge": [],
+        "catalog": [
+          "Escáner ATS — 6975",
+          "Kit CV Profesional ATS — 17975",
+          "Suite CV: ATS Check (diagnóstico técnico) — precio NO INFORMADO",
+          "Pack Avanzado — 10 créditos (Suite CV) — 10000",
+          "Pack Intermedio — 6 créditos (Suite CV) — 7000"
+        ]
+      }
+    },
+    {
+      "id": "S23",
+      "name": "Entrenamiento de entrevista",
+      "verdict": "PASS",
+      "note": null,
+      "checks": [
+        {
+          "check": "bots que responden = [\"Especialista en CV e IA\"]",
+          "ok": true
+        },
+        {
+          "check": "catálogo provisto incluye \"Entrenamiento de Entrevista\"",
+          "ok": true
+        }
+      ],
+      "turns": [
+        {
+          "message": "Quiero un entrenamiento de entrevista laboral",
+          "activeBot": "Especialista en CV e IA",
+          "previousBot": "Recepción Todo Trabajo",
+          "transfer": [
+            {
+              "reason": "Palabra clave (Palabras: cv, curriculum, curriculo…)",
+              "kind": "keyword"
+            }
+          ],
+          "aiCalled": true,
+          "routeAi": false,
+          "tools": [
+            "classify",
+            "use_knowledge",
+            "use_catalog",
+            "create_opportunity"
+          ],
+          "blocked": [],
+          "handoff": null,
+          "pipeline": "C · Servicios de CV y Carrera",
+          "stage": "Nuevo interesado",
+          "actions": [
+            "Crearía oportunidad \"Quiero un entrenamiento de entrevista laboral\" en etapa \"Nuevo interesado\" (pipeline \"C · Servicios de CV y Carrera\")"
+          ]
+        }
+      ],
+      "events": [
+        {
+          "kind": "user",
+          "text": "Quiero un entrenamiento de entrevista laboral"
+        },
+        {
+          "kind": "action",
+          "text": "Derivación interna: Recepción Todo Trabajo → Especialista en CV e IA (Palabra clave (Palabras: cv, curriculum, curriculo…))"
+        },
+        {
+          "kind": "system",
+          "text": "IA simulada (sin llamar al proveedor)"
+        },
+        {
+          "kind": "system",
+          "text": "Conocimiento usado: Todo Trabajo — CV, ATS y herramientas de IA, Todo Trabajo — CV, ATS y herramientas de IA, Todo Trabajo — CV, ATS y herramientas de IA"
+        },
+        {
+          "kind": "system",
+          "text": "Productos consultados: Entrenamiento de Entrevista Laboral (precio: 24999; stock: sin especificar)"
+        },
+        {
+          "kind": "action",
+          "text": "Crearía oportunidad \"Quiero un entrenamiento de entrevista laboral\" en etapa \"Nuevo interesado\" (pipeline \"C · Servicios de CV y Carrera\")"
+        },
+        {
+          "kind": "bot",
+          "text": "(IA simulada · trato: vos, muy breve) Tenemos Entrenamiento de Entrevista Laboral: el precio es ARS 24.999."
+        }
+      ],
+      "opportunities": [
+        {
+          "stageId": "6d13d828-0893-4693-af04-9cb34473a8ca",
+          "title": "Quiero un entrenamiento de entrevista laboral",
+          "stageName": "Nuevo interesado",
+          "pipelineName": "C · Servicios de CV y Carrera"
+        }
+      ],
+      "providedToAi": {
+        "knowledge": [
+          "### 2.2. Servicios de Optimización de Perfil y Consultoría de Carrera\nServicios personalizados orientados a maximizar la tasa de contacto en entrevistas laboral",
+          "### 2.3. Suite Tecnológica: Analizador de CV con ATS e Inteligencia Artificial\nPlataforma propietaria basada en **créditos prepagos** para el diagnóstico, mejor",
+          "eal respaldada por citas del documento original (sin inventar experiencias ni métricas).\n - Exporta un **documento PDF A4 de una sola columna estilo Harvard**, "
+        ],
+        "catalog": [
+          "Entrenamiento de Entrevista Laboral — 24999"
+        ]
       }
     }
   ]

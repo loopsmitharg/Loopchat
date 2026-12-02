@@ -82,8 +82,12 @@ export function checkCommercialClaims(reply: string, facts: CommercialFacts): { 
     if (!allowedAmounts.some((x) => close(a, x))) violations.push({ kind: "amount", text: `importe no verificado: ${a}` });
   }
 
+  const authFlat = auth.replace(/\s+/g, " ");
   for (const sentence of reply.split(/(?<=[.!?\n])/)) {
     const s = norm(sentence);
+    // copiada textual de un texto de la empresa (p. ej. una ficha de servicio): ya está autorizada
+    const flat = s.replace(/\s+/g, " ").trim();
+    if (flat.length >= 20 && authFlat.includes(flat)) continue;
     // 2) descuentos y promociones
     if (DISCOUNT.test(s) && !NEGATED_DISCOUNT.test(s)) {
       const percents = [...s.matchAll(/(\d{1,2}(?:[.,]\d+)?)\s?%/g)].map((m) => parseAmount(m[1]));

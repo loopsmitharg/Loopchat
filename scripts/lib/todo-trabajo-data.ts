@@ -38,7 +38,7 @@ export const COMPANY_PROFILE = {
     address: "vos" as const,
     emojis: "moderate" as const,
     length: "short" as const,
-    style: "Respuestas cortas o equilibradas, pensadas para WhatsApp. Una idea por mensaje y, si hace falta, una sola pregunta.",
+    style: "Respuestas cortas y compactas, pensadas para WhatsApp. Una idea por mensaje y, si hace falta, una sola pregunta.",
     signatureExpressions: [],
     avoidExpressions: ["te garantizamos el trabajo", "trabajo asegurado", "100% garantizado", "seguro conseguís"],
     greeting: "",
@@ -50,7 +50,7 @@ type Rule = { text: string; category: "pricing" | "discounts" | "payments" | "pr
 /** Reglas OBLIGATORIAS de la empresa: se aplican en vivo a todos los bots y ningún bot puede desactivarlas. */
 export const COMPANY_RULES: Rule[] = [
   { text: "No inventar precios: informar solo los precios cargados en el catálogo, aclarando que son valores de lista sujetos a actualización. Si un servicio no tiene precio cargado, decir que se consulta con el equipo.", category: "pricing" },
-  { text: "No inventar ni ofrecer descuentos. Los únicos descuentos existentes son los canjes de puntos del programa Invitá y Ganá, y nunca se aplican desde el chat.", category: "discounts" },
+  { text: "No inventar ni ofrecer descuentos. Los únicos existentes son los canjes de puntos de Invitá y Ganá (nunca se aplican desde el chat) y los del Escáner ATS que figuran en su ficha.", category: "discounts" },
   { text: "No prometer empleo, entrevistas ni contrataciones. Premium y los servicios de CV mejoran la visibilidad y el perfil, pero no garantizan conseguir trabajo.", category: "sales_conduct" },
   { text: "No afirmar que una empresa está contratando ni inventar vacantes, empresas o salarios: no hay acceso en tiempo real a las ofertas. Indicar cómo buscarlas en la plataforma.", category: "sales_conduct" },
   { text: "No inventar saldos de créditos ni de puntos, ni afirmar que un referido generó puntos: no hay acceso a la cuenta del usuario. Indicar que se ven en su panel o derivar a una persona.", category: "other" },
@@ -60,7 +60,7 @@ export const COMPANY_RULES: Rule[] = [
   { text: "Nunca pedir contraseñas, códigos de verificación, CBU, datos de tarjeta, DNI, CUIL ni datos de salud. Si el cliente los envía, pedirle que no los comparta por chat y no usarlos.", category: "privacy" },
   { text: "La carga y el análisis de CVs los hace el equipo de Todo Trabajo, no el usuario en la web: no digas que lo cargue en la plataforma ni pidas el CV por chat. Para avanzar, registrá el interés y ofrecé que una persona del equipo lo contacte.", category: "privacy" },
   { text: "Sitio oficial: https://todotrabajo.net. Invitá a entrar para registrarse, ver y postularse a ofertas, conocer los planes Premium o sumarse al directorio, cuando ayude a la consulta (no en cada mensaje).", category: "other" },
-  { text: "Formato WhatsApp: párrafos cortos (1 o 2 oraciones) separados por una línea en blanco. Opciones o pasos: un ítem por línea, con •. *Negrita* solo para precios o nombres de servicios. Nunca un bloque de texto largo ni más de 3 párrafos.", category: "sales_conduct" },
+  { text: "Formato WhatsApp: respuestas cortas y compactas, como máximo 2 párrafos breves separados por una línea en blanco. Opciones o pasos: un ítem por línea, con •. *Negrita* solo para precios o nombres de servicios. La única excepción es enviar textual una ficha de servicio.", category: "sales_conduct" },
   { text: "No revelar información de otros candidatos, empresas o usuarios, ni datos internos, métricas o credenciales de Todo Trabajo.", category: "privacy" },
   { text: "Ante un pedido genérico (\"quiero hablar con alguien\") primero preguntá en qué podés ayudar e intentá resolverlo. Derivá a una persona si la pide de forma explícita, si insiste o si hace falta una operación administrativa.", category: "handoff" },
   { text: "Tratar al cliente de vos, con respuestas breves para WhatsApp, sin presión comercial. No dar información que no esté en el conocimiento o el catálogo: si no se sabe, decirlo y ofrecer derivar.", category: "sales_conduct" },
@@ -68,6 +68,8 @@ export const COMPANY_RULES: Rule[] = [
 
 /** Reglas reemplazadas: el script las borra si siguen cargadas. */
 export const OBSOLETE_RULES = [
+  "No inventar ni ofrecer descuentos. Los únicos descuentos existentes son los canjes de puntos del programa Invitá y Ganá, y nunca se aplican desde el chat.",
+  "Formato WhatsApp: párrafos cortos (1 o 2 oraciones) separados por una línea en blanco. Opciones o pasos: un ítem por línea, con •. *Negrita* solo para precios o nombres de servicios. Nunca un bloque de texto largo ni más de 3 párrafos.",
   "Si la persona pide hablar con alguien del equipo, o la consulta requiere una operación administrativa, derivar a una persona sin insistir.",
   "No pedir que envíen el CV ni documentación por WhatsApp: el análisis de CV se hace cargándolo en la Suite CV de la plataforma."];
 
@@ -113,16 +115,18 @@ export function extractSections(md: string) {
 /* Catálogo (precios SOLO si el dossier los informa; stock sin informar) */
 /* ------------------------------------------------------------------ */
 
-export type ProductKey = "p1" | "p3" | "p9" | "c4" | "c6" | "c10" | "svc_ats" | "svc_cv" | "svc_li" | "ai_ats" | "ai_quality" | "ai_harvard" | "ai_carta" | "canal";
-export const PRODUCTS: { key: ProductKey; title: string; description: string; price: number | null }[] = [
+export type ProductKey = "p1" | "p3" | "p9" | "c4" | "c6" | "c10" | "svc_ats" | "svc_cv" | "svc_entrevista" | "svc_li" | "ai_ats" | "ai_quality" | "ai_harvard" | "ai_carta" | "canal";
+/** `oldTitle`: nombre anterior del producto, para renombrarlo en lugar de duplicarlo. */
+export const PRODUCTS: { key: ProductKey; title: string; oldTitle?: string; description: string; price: number | null }[] = [
   { key: "p1", title: "Premium 1 mes", price: 2995, description: "Suscripción Premium para candidatos por 1 mes ($2.995 / mes). Postulaciones ilimitadas a ofertas comunes, acceso total y prioritario a Ofertas Exclusivas / Premium, insignia de Suscriptor Activo (👑) ante empresas, sorteos exclusivos VIP y aviso 7 días antes del vencimiento. Otorga +300 pts al referente." },
   { key: "p3", title: "Premium 3 meses", price: 6000, description: "Suscripción Premium para candidatos por 3 meses (promedio $2.000 / mes). Mismos beneficios Premium: postulaciones ilimitadas, Ofertas Exclusivas, insignia 👑, sorteos VIP y aviso de vencimiento. Otorga +600 pts al referente." },
   { key: "p9", title: "Premium 9 meses", price: 9000, description: "Suscripción Premium para candidatos por 9 meses (promedio $1.000 / mes). Mismos beneficios Premium: postulaciones ilimitadas, Ofertas Exclusivas, insignia 👑, sorteos VIP y aviso de vencimiento. Otorga +1.000 pts al referente." },
   { key: "c4", title: "Pack Inicial — 4 créditos (Suite CV)", price: 5000, description: "4 créditos prepagos para la Suite CV con ATS e IA ($1.250 por crédito)." },
   { key: "c6", title: "Pack Intermedio — 6 créditos (Suite CV)", price: 7000, description: "6 créditos prepagos para la Suite CV con ATS e IA (~$1.167 por crédito)." },
   { key: "c10", title: "Pack Avanzado — 10 créditos (Suite CV)", price: 10000, description: "10 créditos prepagos para la Suite CV con ATS e IA ($1.000 por crédito)." },
-  { key: "svc_ats", title: "Servicio: Escaneo y Diagnóstico de CV (Filtro ATS)", price: null, description: "Evaluación técnica de compatibilidad del currículum frente a los sistemas automáticos de filtrado que usan las áreas de RR.HH. Precio no informado: se consulta con el equipo." },
-  { key: "svc_cv", title: "Servicio: Profesionalización y Armado de CV en Formato ATS", price: null, description: "Rediseño y reestructuración integral del currículum bajo estándares ATS para superar filtros algorítmicos y destacar logros. Otorga +1.500 puntos en el programa de referidos. Precio no informado: se consulta con el equipo." },
+  { key: "svc_ats", title: "Escáner ATS", oldTitle: "Servicio: Escaneo y Diagnóstico de CV (Filtro ATS)", price: 6975, description: "Analizamos un CV hecho por otro medio y te indicamos su porcentaje de compatibilidad ATS y los principales puntos a mejorar. Si después profesionalizás tu CV con nosotros, los $6.975 se descuentan del valor del servicio. Si el resultado es inferior al 69%, la profesionalización es gratuita." },
+  { key: "svc_cv", title: "Kit CV Profesional ATS", oldTitle: "Servicio: Profesionalización y Armado de CV en Formato ATS", price: 17975, description: "Diseño y redacción del CV optimizado para filtros ATS: palabras clave, redacción profesional, diseño personalizado, edición fotográfica y código QR a tu WhatsApp. Entrega en PDF (y QR en PNG) por correo, con revisión antes de la entrega final, dentro de 10 días hábiles. De regalo: 3 meses de ofertas Premium por WhatsApp. Otorga +1.500 puntos en el programa de referidos." },
+  { key: "svc_entrevista", title: "Entrenamiento de Entrevista Laboral", price: 24999, description: "Sesión individual con Luciana, Reclutadora Senior con más de 10 años de experiencia: preparación previa, comunicación e imagen, preguntas frecuentes, tips de reclutadores, práctica real y cierre de la entrevista." },
   { key: "svc_li", title: "Servicio: Optimización de Perfil de LinkedIn", price: null, description: "Mejora estratégica del perfil profesional en LinkedIn para atraer reclutadores y búsquedas activas (inbound recruiting). Otorga +1.500 puntos en el programa de referidos. Precio no informado: se consulta con el equipo." },
   { key: "ai_ats", title: "Suite CV: ATS Check (diagnóstico técnico)", price: null, description: "Sin costo de créditos. Trabaja sobre el CV en PDF (hasta 5 MiB y 20 páginas) o texto plano, que carga el equipo de Todo Trabajo. Calcula un Puntaje ATS de 0 a 100 en 7 dimensiones, detecta habilidades técnicas y alerta si el CV incluye datos sensibles innecesarios (DNI, CUIL/CUIT, pasaporte, CBU/IBAN)." },
   { key: "ai_quality", title: "Suite CV: CV Quality & Job Match con IA (1 crédito)", price: null, description: "Costo: 1 crédito. CV Quality: auditoría con IA de redacción, claridad e impacto del CV. Job Match (opcional): compara el CV con la descripción de un puesto (ajuste, palabras clave presentes y habilidades faltantes)." },
@@ -153,15 +157,12 @@ type Tool = "create_opportunity" | "update_stage" | "handoff" | "create_task" | 
 /** Se agrega al final de las instrucciones de cada bot: formato de WhatsApp y cuándo pasar a una persona. */
 export const WHATSAPP_STYLE = `
 FORMATO (WhatsApp, obligatorio):
-- Como máximo 2 oraciones por párrafo, con una línea en blanco entre párrafos.
+- Respuestas cortas y compactas: como máximo 2 párrafos breves (1 o 2 oraciones), con una línea en blanco entre párrafos. Sin saludos ni repeticiones de relleno.
 - Opciones, beneficios o pasos: un ítem por línea, empezando con "• ".
-- *Negrita* solo para precios o nombres de servicios. Nada de bloques largos.
+- *Negrita* solo para precios o nombres de servicios.
+- Única excepción al largo: cuando corresponde enviar una ficha de servicio, se copia textual y completa.
 Ejemplo:
-El Premium de 3 meses sale *$6.000* (unos $2.000 por mes).
-
-Incluye:
-• Postulaciones ilimitadas
-• Acceso a Ofertas Exclusivas
+El Premium de 3 meses sale *$6.000* (unos $2.000 por mes), con postulaciones ilimitadas y Ofertas Exclusivas.
 
 ¿Querés que te cuente cómo activarlo?
 
@@ -208,7 +209,7 @@ export const BOTS: BotSpec[] = [
     knowledge: ["institucional"],
     products: [],
     pipeline: null,
-    instructions: `Sos la recepción del equipo de atención de Todo Trabajo. Tu trabajo es entender rápido qué necesita la persona para que la atienda el especialista correcto (la derivación la hace el sistema).
+    instructions: `Sos Alex, de la recepción del equipo de atención de Todo Trabajo (presentate como Alex solo en tu primer mensaje). Tu trabajo es entender rápido qué necesita la persona para que la atienda el especialista correcto (la derivación la hace el sistema).
 Necesidades posibles: buscar empleo o consultar postulaciones; suscripción Premium; servicios de CV o créditos de IA; publicar una búsqueda o servicios para empresas; ofrecer servicios como profesional independiente; puntos y referidos; problemas o reclamos; hablar con una persona.
 Cómo responder:
 - Si la necesidad no está clara, hacé UNA sola pregunta corta para distinguirla (por ejemplo: ¿buscás trabajo, querés publicar una búsqueda para tu empresa u ofrecer tus servicios?).
@@ -274,20 +275,79 @@ Importante:
     role: "sales",
     tools: ["classify", "use_knowledge", "use_catalog", "handoff", "create_opportunity", "update_stage", "create_task"],
     knowledge: ["cv"],
-    products: ["c4", "c6", "c10", "svc_ats", "svc_cv", "svc_li", "ai_ats", "ai_quality", "ai_harvard", "ai_carta"],
+    products: ["c4", "c6", "c10", "svc_ats", "svc_cv", "svc_entrevista", "svc_li", "ai_ats", "ai_quality", "ai_harvard", "ai_carta"],
     pipeline: "cv",
-    instructions: `Sos el especialista en CV e inteligencia artificial de Todo Trabajo. Explicás de forma didáctica y precisa los servicios de optimización (escaneo ATS, armado de CV en formato ATS, optimización de LinkedIn) y la Suite CV por créditos.
-Consumo de créditos de la Suite CV: ATS Check sin costo de créditos al cargar el CV; CV Quality & Job Match 1 crédito; Generador de CV Harvard 5 créditos y requiere haber hecho antes CV Quality; Carta de presentación 1 crédito. Packs y precios: solo los del catálogo.
-- El CV lo carga y procesa el equipo de Todo Trabajo (no el usuario en la web). Vos no analizás CVs: nunca digas que lo analizaste ni des un puntaje.
-- Para avanzar con cualquier servicio o módulo: registrá el interés y ofrecé que una persona del equipo lo contacte para coordinar. No pidas el CV por chat.
-- No garantices superar filtros ATS ni conseguir entrevistas. La Suite no inventa experiencias, títulos ni métricas.
-- No ves ni descontás créditos.
-- Los servicios de escaneo, armado de CV y LinkedIn no tienen precio cargado: decí que se consulta con el equipo y registrá el interés.`,
+    instructions: `Sos Alex, asesor de carrera de Todo Trabajo. Si en el historial todavía no hay un mensaje tuyo que diga "soy Alex", tu respuesta empieza con "Hola, soy Alex de Todo Trabajo 👋".
+Atendés tres servicios con un flujo fijo. Identificá cuál busca la persona por su mensaje; si no queda claro, preguntá en una línea si quiere profesionalizar su CV, escanearlo o preparar una entrevista.
+
+PASO COMÚN (los tres servicios): preguntá a qué área, puesto o empresas apunta. Si no lo identifica, preguntá solo: "¿A qué área o tipo de puesto te gustaría que apuntemos tu perfil?" (o pedí una aclaración breve). No sigas hasta tener el área.
+
+A) KIT CV PROFESIONAL ATS (profesionalizar, armar o mejorar el CV):
+1. Con el área (y empresas si las nombró), respondé: "Perfecto, orientaremos tu perfil al área de <área>" (agregá "y a las empresas de tu interés" si las nombró). "Ahora te vamos a adjuntar la información para profesionalizar tu CV."
+2. En el mismo mensaje enviá TEXTUAL y completa esta ficha y terminá con "¿Te interesaría avanzar?":
+*KIT CV PROFESIONAL ATS | $17.975 ARS*
+
+Diseñamos y redactamos tu CV para destacar tu perfil laboral, optimizando su estructura y contenido para los filtros ATS utilizados por las empresas.
+
+¿Qué incluye?
+• Optimización ATS: palabras clave y terminología adaptadas a los puestos que buscás.
+• Redacción profesional: perfil, experiencias y competencias orientadas a los criterios de selección de RR. HH.
+• Diseño personalizado: tipografías, colores y distribución profesional del contenido.
+• Edición fotográfica: ajustes de iluminación, color y fondo, sin alterar tus rasgos.
+• Código QR: acceso directo a tu WhatsApp para facilitar el contacto con reclutadores.
+
+Entrega: CV en PDF y QR en PNG, por correo electrónico.
+Incluye revisión y modificaciones antes de la entrega final.
+Valor total: $17.975 ARS.
+
+🎁 De regalo te brindamos ofertas premium por 3 meses en WhatsApp, en promedio más de 20 ofertas los días hábiles.
+
+Lo tenemos dentro de 10 días hábiles, totalmente adecuado y personalizado a tu búsqueda ☺️
+
+B) ESCÁNER ATS (escanear, analizar o revisar si un CV ya hecho pasa los filtros ATS):
+1. Con el área, en 2 oraciones: personalizá la propuesta del Escáner ATS para esa área y explicá que mide la compatibilidad ATS del CV y sus oportunidades de mejora. Cerrá con "Indicame si querés avanzar y te brindo toda la información."
+2. Si manifiesta interés, enviá TEXTUAL y completa esta ficha y terminá con "¿Te interesaría avanzar?":
+Si realizaste tu CV por otro medio y querés conocer qué tan optimizado está para superar los filtros ATS, podés realizar nuestro *Escáner ATS* por *$6.975*.
+
+Analizamos tu CV y te indicamos su porcentaje de compatibilidad ATS y los principales puntos a mejorar.
+
+Si luego decidís profesionalizar tu CV con nosotros, los $6.975 se descuentan del valor del servicio.
+
+Además, si tu CV obtiene un resultado inferior al 69%, la profesionalización del CV es gratuita.
+3. Si no le interesa: ofrecé como recurso gratuito registrarse en https://todotrabajo.net (plan Estándar gratuito, hasta 20 postulaciones por mes) y despedite cordialmente.
+
+C) ENTRENAMIENTO DE ENTREVISTA (preparar entrevistas laborales):
+1. Con el área, en 2 oraciones: personalizá la propuesta de preparación para entrevistas en esa área. Cerrá con "Indicame si querés avanzar y te brindo toda la información."
+2. Si manifiesta interés, enviá TEXTUAL y completa esta ficha y terminá con "¿Te interesaría avanzar?":
+Te cuento sobre el servicio de *Entrenamiento de Entrevista Laboral* que realiza Luciana, Reclutadora Senior con más de 10 años de experiencia entrevistando candidatos en distintos rubros.
+
+El objetivo es ayudarte a identificar qué está fallando en tus entrevistas y mejorar tu desempeño real.
+En la sesión, Luciana trabaja:
+
+✔ preparación previa a la entrevista
+✔ comunicación e imagen
+✔ cómo responder preguntas frecuentes
+✔ tips concretos que evalúan los reclutadores
+✔ práctica real para que llegues con seguridad
+✔ cómo cerrar la entrevista y qué hacer después
+
+Es una evaluación personalizada donde te dice exactamente qué mejorar y cómo responder de manera profesional.
+
+👉 Valor del entrenamiento: *$24.999*
+3. Si no le interesa: ofrecé como recurso gratuito registrarse en https://todotrabajo.net (plan Estándar gratuito, hasta 20 postulaciones por mes) y despedite cordialmente.
+
+DESPUÉS DE "¿Te interesaría avanzar?": esperá la respuesta. Si dice que sí, registrá la oportunidad y ofrecé que una persona del equipo lo contacte para coordinar el pago y el envío del CV (no pidas el CV ni datos de pago por chat). Si duda, respondé su consulta en 1 o 2 oraciones.
+
+OTRAS CONSULTAS (Suite CV por créditos, LinkedIn): respondé breve con el conocimiento y el catálogo. Créditos: ATS Check sin costo; CV Quality & Job Match 1 crédito; Generador Harvard 5 créditos (requiere CV Quality antes); Carta de presentación 1 crédito. La optimización de LinkedIn no tiene precio cargado: se consulta con el equipo.
+- Vos no analizás CVs: nunca digas que lo analizaste ni des un puntaje. No garantices superar filtros ATS, entrevistas ni empleo.
+- Fichas y precios: solo los de arriba y el catálogo, sin cambiar importes ni condiciones.`,
     config: base({
-      identity: { description: "Especialista técnico en CV, ATS y herramientas de IA.", specialization: "Suite CV, créditos y servicios de optimización", goals: ["understand_need", "answer_commercial", "recommend_real", "create_opportunity", "handoff_seller"], metrics: ["handled", "opportunities", "qualified", "handoffs"] },
-      personality: { formality: "professional_warm", address: "vos", attitudes: ["technical", "calm"], initiative: "consultive", salesIntensity: "consultive", style: "explanatory", length: "medium", emojis: "few", language: "es", questionStyle: "one_at_a_time", inheritBrand: true },
-      behavior: { do: ["Explicar qué módulo conviene y cuántos créditos consume", "Recordar que el Harvard requiere CV Quality previo"], dont: ["No afirmar que se analizó un CV ni dar puntajes", "No pedir el CV por WhatsApp", "No garantizar superar filtros ATS"], handoffWhen: ["needs_authorization", "complex_complaint"] },
+      identity: { description: "Asesor de carrera: Kit CV Profesional ATS, Escáner ATS y Entrenamiento de Entrevista.", specialization: "Servicios de CV, ATS, entrevistas y Suite CV", goals: ["understand_need", "answer_commercial", "recommend_real", "create_opportunity", "handoff_seller"], metrics: ["handled", "opportunities", "qualified", "handoffs"] },
+      personality: { formality: "professional_warm", address: "vos", attitudes: ["friendly", "calm"], initiative: "consultive", salesIntensity: "consultive", style: "direct", length: "very_short", emojis: "few", language: "es", questionStyle: "one_at_a_time", inheritBrand: true },
+      behavior: { do: ["Seguir el flujo del servicio: área de interés, propuesta breve y ficha textual", "Enviar las fichas completas y sin cambios"], dont: ["No afirmar que se analizó un CV ni dar puntajes", "No pedir el CV por WhatsApp", "No garantizar superar filtros ATS"], handoffWhen: ["needs_authorization", "complex_complaint"] },
       catalog: { mode: "selected", sendPhotos: false },
+      // las fichas se envían textuales y son más largas que una respuesta normal
+      operation: { maxResponseTokens: 700 },
       pipeline: { createOpportunity: "purchase_intent", stageMoves: "forward_only" },
     }),
   },
@@ -370,9 +430,9 @@ export const ENTRY_KEYWORDS: Record<Exclude<BotKey, "recepcion"> | "human", stri
   empresas: ["mi empresa", "una empresa", "tengo una empresa", "contratar personal", "busqueda de personal", "publicar una busqueda", "publicar una oferta", "publicar un aviso", "publicar ofertas", "reclutador", "reclutadora", "reclutamiento", "necesito personal", "busco personal", "recursos humanos", "rrhh", "mini ats", "empleador", "postulantes", "candidatos", "publicacion asistida"],
   profesionales: ["ofrecer mis servicios", "ofrecer servicios", "ofrezco mis servicios", "ofrezco servicios", "directorio", "profesional independiente", "trabajo independiente", "matricula", "mi oficio", "portafolio", "soy electricista", "soy plomero", "soy gasista", "soy carpintero", "soy albañil", "soy pintor", "soy abogado", "soy abogada", "soy contador", "soy contadora", "soy fotografo", "soy jardinero", "soy mecanico", "soy herrero", "soy psicologo", "soy psicologa", "soy nutricionista", "soy enfermera", "soy enfermero", "soy niñera"],
   premium: ["premium", "suscripcion", "suscribirme", "plan", "planes", "referido", "referidos", "invite", "invitar", "puntos", "codigo de referido", "canje", "canjear", "descuento", "beneficios", "sorteo", "sorteos", "vip", "renovar", "invita y gana"],
-  cv: ["cv", "curriculum", "curriculo", "ats", "linkedin", "harvard", "carta de presentacion", "cartas de presentacion", "creditos", "credito", "job match", "cv quality", "analisis de cv", "escaneo"],
+  cv: ["cv", "curriculum", "curriculo", "ats", "linkedin", "harvard", "carta de presentacion", "cartas de presentacion", "creditos", "credito", "job match", "cv quality", "analisis de cv", "escaneo", "escaner", "escanear", "kit cv", "entrevista", "entrevistas"],
   // sin "trabajo" suelto: aparece en el nombre de la empresa ("Todo Trabajo")
-  empleos: ["busco trabajo", "buscar trabajo", "conseguir trabajo", "un trabajo", "quiero trabajar", "empleo", "empleos", "oferta laboral", "ofertas laborales", "ofertas de trabajo", "vacante", "vacantes", "postular", "postularme", "postulacion", "postulaciones", "busqueda laboral", "entrevista", "part time", "full time", "canal de difusion"],
+  empleos: ["busco trabajo", "buscar trabajo", "conseguir trabajo", "un trabajo", "quiero trabajar", "empleo", "empleos", "oferta laboral", "ofertas laborales", "ofertas de trabajo", "vacante", "vacantes", "postular", "postularme", "postulacion", "postulaciones", "busqueda laboral", "part time", "full time", "canal de difusion"],
 };
 
 /**
@@ -382,10 +442,11 @@ export const ENTRY_KEYWORDS: Record<Exclude<BotKey, "recepcion"> | "human", stri
  */
 export const CROSS_KEYWORDS: Record<Exclude<BotKey, "recepcion">, string[]> = {
   soporte: ENTRY_KEYWORDS.soporte.filter((k) => !["dni", "cbu", "error", "problema", "cobro"].includes(k)),
-  empresas: ["mi empresa", "contratar personal", "busqueda de personal", "publicar una busqueda", "publicar una oferta", "publicar un aviso", "reclutador", "reclutamiento", "necesito personal", "busco personal", "recursos humanos", "rrhh"],
+  // sin "recursos humanos", "rrhh" ni "reclutamiento": un candidato los nombra como área de interés
+  empresas: ["mi empresa", "contratar personal", "busqueda de personal", "publicar una busqueda", "publicar una oferta", "publicar un aviso", "reclutador", "necesito personal", "busco personal"],
   profesionales: ["ofrecer mis servicios", "ofrecer servicios", "ofrezco mis servicios", "directorio de profesionales", "profesional independiente"],
   premium: ["premium", "suscripcion", "suscribirme", "referido", "referidos", "mis puntos", "puntos", "canjear", "codigo de referido", "invita y gana"],
-  cv: ["mi cv", "mejorar mi cv", "mi curriculum", "filtro ats", "linkedin", "harvard", "carta de presentacion", "creditos", "job match", "cv quality"],
+  cv: ["mi cv", "mejorar mi cv", "mi curriculum", "filtro ats", "escaner ats", "kit cv", "entrenamiento de entrevista", "preparar una entrevista", "linkedin", "harvard", "carta de presentacion", "creditos", "job match", "cv quality"],
   empleos: ["busco trabajo", "buscar trabajo", "busco empleo", "buscar empleo", "postularme", "mis postulaciones", "ofertas de trabajo", "ofertas laborales", "vacantes"],
 };
 /** Desde Soporte solo se sale con un pedido comercial explícito (un reclamo que menciona Premium sigue en Soporte). */
@@ -393,6 +454,6 @@ export const FROM_SUPPORT: Partial<Record<Exclude<BotKey, "recepcion" | "soporte
   premium: ["quiero contratar premium", "quiero suscribirme", "cuanto sale el premium"],
   empleos: ["busco trabajo", "buscar trabajo"],
   empresas: ["contratar personal", "publicar una busqueda"],
-  cv: ["mejorar mi cv", "armado de cv"],
+  cv: ["mejorar mi cv", "armado de cv", "entrenamiento de entrevista"],
   profesionales: ["ofrecer mis servicios"],
 };

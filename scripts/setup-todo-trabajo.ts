@@ -32,7 +32,8 @@ const AI_SIM_LABEL = "Simulador de IA local (NO es IA real)";
 const log = (...a: unknown[]) => console.log("·", ...a);
 
 async function main() {
-  if (process.env.NODE_ENV === "production") throw new Error("Ejecutar con NODE_ENV de desarrollo (entorno local).");
+  // en el VPS: TODO_TRABAJO_ALLOW_PRODUCTION=1, con backup previo de la base (docs/operations.md)
+  if (process.env.NODE_ENV === "production" && process.env.TODO_TRABAJO_ALLOW_PRODUCTION !== "1") throw new Error("Ejecutar con NODE_ENV de desarrollo (entorno local) o con TODO_TRABAJO_ALLOW_PRODUCTION=1.");
   const dossierPath = path.resolve(process.env.TODO_TRABAJO_DOSSIER ?? "../TodoTrabajo/docs/informacion-empresarial-y-comercial.md");
   const dossier = fs.readFileSync(dossierPath, "utf8");
   const db = getDb();
@@ -96,9 +97,9 @@ async function main() {
   const productIds: Record<string, string> = {};
   const current = await listProducts(ctx, { status: "all" } as never);
   for (const p of PRODUCTS) {
-    const found = current.find((x) => x.title === p.title);
+    const found = current.find((x) => x.title === p.title) ?? current.find((x) => x.title === p.oldTitle);
     if (found) {
-      if (found.description !== p.description || (found.price === null ? null : Number(found.price)) !== p.price) await updateProduct(ctx, found.id, { description: p.description, price: p.price });
+      if (found.title !== p.title || found.description !== p.description || (found.price === null ? null : Number(found.price)) !== p.price) await updateProduct(ctx, found.id, { title: p.title, description: p.description, price: p.price });
       productIds[p.key] = found.id;
     } else productIds[p.key] = (await createProduct(ctx, { title: p.title, description: p.description, price: p.price, stock: null, active: true })).id;
   }

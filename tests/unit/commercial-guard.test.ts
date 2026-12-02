@@ -38,6 +38,11 @@ describe("validación comercial: falsos positivos (respuestas legítimas)", () =
   it("promo cargada por la empresa", () => expect(ok("Tenemos 10% de descuento pagando en efectivo.")).toBe(true));
   it("importe de una política (envío gratis)", () => expect(ok("El envío es gratis en compras mayores a $100.000.")).toBe(true));
   it("plazo informado por la empresa", () => expect(ok("Llega en 72 horas hábiles.")).toBe(true));
+  it("frase copiada textual de un texto de la empresa", () => {
+    const f = { ...facts, stocks: [null], authorizedText: "Lo tenemos dentro de 10 días hábiles, totalmente adecuado a tu búsqueda ☺️" };
+    expect(ok("Lo tenemos dentro de 10 días hábiles, totalmente adecuado a tu búsqueda ☺️", f)).toBe(true);
+    expect(kinds("Lo tenemos listo mañana.", f)).toContain("stock");
+  });
   it("negar descuentos es correcto", () => expect(ok("No tenemos descuentos en este momento, el precio es $85.000.")).toBe(true));
   it("medidas, modelos y potencias no son importes", () => expect(ok("La amoladora de 115mm y 850W es ideal; el modelo GWS-850 pesa 1,9 kg.")).toBe(true));
   it("cantidad pedida por el cliente no es stock ni descuento", () => expect(ok("Te lo dejo en 2 unidades.")).toBe(true));
