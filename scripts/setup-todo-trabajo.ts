@@ -241,6 +241,7 @@ async function main() {
   }
 
   const out = path.resolve("storage/todo-trabajo-setup.json");
+  fs.mkdirSync(path.dirname(out), { recursive: true }); // en la imagen de producción no existe storage/
   fs.writeFileSync(out, JSON.stringify({ generatedAt: new Date().toISOString(), ...report }, null, 2));
   log("informe:", out);
   await getPool().end();

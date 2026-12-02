@@ -23,6 +23,13 @@ Leyenda: `IMPLEMENTED` código completo · `VERIFIED_LOCAL` pruebas locales auto
 | 12 QA, seguridad, responsive | VERIFIED_LOCAL | Pruebas reales listadas en `qa-final.md` |
 | 13 Ship V1 | **VERIFIED_LOCAL / BLOCKED_EXTERNAL** (no `SHIPPED`) | Despliegue y validación real requieren VPS, dominio, Meta y claves IA |
 
+## Todo Trabajo: flujos Kit CV / Escáner ATS / Entrevista (2026-12-02) — commit `04dc5c2`
+
+- Especialista en CV (Alex) con flujo fijo y fichas textuales; precios cargados: Kit CV $17.975, Escáner ATS $6.975, Entrenamiento de Entrevista $24.999. Estilo compacto en los 7 bots.
+- Guardián comercial: una frase copiada textual de un texto de la empresa no se bloquea (la ficha dice "Lo tenemos dentro de 10 días hábiles").
+- Local: `vitest tests/unit` 169/169, `simulate-todo-trabajo.ts` 24/24 PASS, los 3 flujos con IA real (conexión PruebaOficial) envían las fichas completas sin bloqueos.
+- VPS: backup `~/pre-bots-20261202-180714.dump`, `git pull` + `up -d --build`, setup en el contenedor (`TODO_TRABAJO_ALLOW_PRODUCTION=1`). Verificado en la base: 7 bots publicados, productos con precio, health 200. **Pendiente:** prueba real por WhatsApp.
+
 ## Preparación para VPS — Fase 1 (2026-11-23) — rama `fix/loopchat-production-readiness`
 
 Sin despliegue: todavía no hay VPS, dominio confirmado ni cuenta de Resend. Procedimiento: `docs/migracion-vps.md`.
