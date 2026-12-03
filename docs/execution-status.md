@@ -23,6 +23,12 @@ Leyenda: `IMPLEMENTED` código completo · `VERIFIED_LOCAL` pruebas locales auto
 | 12 QA, seguridad, responsive | VERIFIED_LOCAL | Pruebas reales listadas en `qa-final.md` |
 | 13 Ship V1 | **VERIFIED_LOCAL / BLOCKED_EXTERNAL** (no `SHIPPED`) | Despliegue y validación real requieren VPS, dominio, Meta y claves IA |
 
+## Reconexión de números de WhatsApp (2026-12-03) — IMPLEMENTED / VERIFIED_LOCAL, sin desplegar
+
+- Causa en producción: el alta de Todo Trabajo `4bc00e88…` se cargó con el teléfono `+5491130137688` (el del número que funciona, bandeja 8) y el Phone Number ID `1443868652151512`, que según Meta es `+54 9 11 5020-2352` (estado `PENDING`, `platform_type NOT_APPLICABLE`). Chatwoot rechazó la bandeja (`phone_number` es único en toda la instalación); quedó `disconnected` y reintentar daba "ya está conectado en tu empresa". Sin bandeja ni conversaciones propias.
+- Corrección: reconectar recupera el registro desconectado de la misma empresa (cupo y auditoría `channel.reconnected`); el teléfono se toma de Meta; si la cuenta Chatwoot ya tiene la bandeja del número (mismo Phone Number ID, sin otro canal vinculado) se reutiliza. Simulador: unicidad global de teléfono y `GET inboxes`.
+- Local: typecheck OK, unit 173/173, integración 121/121 (4 nuevas en `chatwoot-inbox.test.ts`). Serializador de bandejas de Chatwoot v4.19 revisado en el VPS (devuelve `phone_number`; `provider_config` para administradores).
+
 ## Envío en varios mensajes (2026-12-02) — commit `122ae75`
 
 - Opción por bot "Enviar en varios mensajes" (`personality.splitMessages`, apagada por defecto): cada bloque separado por una línea en blanco es un mensaje aparte (máx. 6), pausa de 1,2 a 4 s según el largo, se corta si una persona toma la conversación. Activada en los 7 bots de Todo Trabajo (equipo v11).

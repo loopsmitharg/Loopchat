@@ -1,14 +1,15 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { chatwootAccounts, contacts, internalNotes, messages, opportunities, webhookEvents } from "@/server/db/schema";
+import { channelConnections, chatwootAccounts, contacts, internalNotes, messages, opportunities, webhookEvents } from "@/server/db/schema";
 import { decryptSecret } from "@/server/crypto/vault";
 import { receiveChatwootWebhook } from "@/server/chatwoot/receive";
 import { signChatwootPayload, verifyChatwootSignature } from "@/server/chatwoot/webhook";
 import { addNote } from "@/server/services/notes";
 import { assignConversation, getConversationDetail, listConversations, setAttentionMode, setConversationStatus } from "@/server/services/conversations";
 import { retryOutbound, sendOutbound } from "@/server/services/outbound";
-import { listChannels } from "@/server/services/channels";
+import { connectWhatsapp, disconnectChannel, listChannels } from "@/server/services/channels";
+import { getTenantChatwoot } from "@/server/chatwoot/tenant-client";
 import { addMember, ctxFor, twoTenants } from "../helpers/factory";
 import { localConversation, provisionWithChannel, settle, simIncoming, simMessages, startWebhookRelay } from "../helpers/chatwoot";
 
@@ -193,5 +194,64 @@ describe("conector Chatwoot + bandeja (contra simulador de contrato)", () => {
     expect((await localConversation(A.id, r.conversationId))!.status).toBe("resolved");
     const notes = await db.select().from(internalNotes).where(eq(internalNotes.tenantId, A.id));
     expect(notes).toHaveLength(0);
+  });
+});
+
+describe("reconexión de números de WhatsApp", () => {
+  const token = "EAAtest-token-solo-simulador-1234567890";
+  const inboxCount = async (tenantId: string) => (await (await getTenantChatwoot(tenantId)).client.listInboxes()).payload.length;
+
+  it("recupera un número desconectado de la misma empresa en su registro, con su bandeja y conversaciones", async () => {
+    const { A, ctxA, ctxB } = await twoTenants();
+    const { accountId, channel } = await provisionWithChannel(ctxA);
+    const r = await simIncoming(accountId, { phone: "+5491166660010", content: "Hola" });
+    await settle();
+    await disconnectChannel(ctxA, channel.id);
+    const input = { displayName: "Ventas 2", phoneNumber: "+5491199999999", wabaId: channel.wabaId, phoneNumberId: channel.phoneNumberId, accessToken: token, billingOwnerConfirmed: true as const };
+    // otra empresa no puede tomar el número desconectado de A
+    await expect(connectWhatsapp(ctxB, input)).rejects.toThrow(/otra cuenta/);
+    const before = await inboxCount(A.id);
+
+    const again = await connectWhatsapp(ctxA, input);
+    expect(again).toMatchObject({ id: channel.id, status: "connected", chatwootInboxId: channel.chatwootInboxId, phoneNumber: channel.phoneNumber, displayName: "Ventas 2" });
+    expect(await inboxCount(A.id)).toBe(before);
+    expect(await db.select().from(channelConnections).where(eq(channelConnections.phoneNumberId, channel.phoneNumberId))).toHaveLength(1);
+    expect((await localConversation(A.id, r.conversationId))!.channelConnectionId).toBe(channel.id);
+    await expect(connectWhatsapp(ctxA, input)).rejects.toThrow(/ya está conectado en tu empresa/);
+  });
+
+  it("reutiliza la bandeja de Chatwoot existente del número en vez de crear otra", async () => {
+    const { A, ctxA } = await twoTenants();
+    const { channel } = await provisionWithChannel(ctxA);
+    // alta que quedó a mitad de camino: la bandeja existe pero el registro no la tiene vinculada
+    await db.update(channelConnections).set({ status: "disconnected", chatwootInboxId: null }).where(eq(channelConnections.id, channel.id));
+    const before = await inboxCount(A.id);
+    const again = await connectWhatsapp(ctxA, { displayName: "Ventas", phoneNumber: channel.phoneNumber, wabaId: channel.wabaId, phoneNumberId: channel.phoneNumberId, accessToken: token, billingOwnerConfirmed: true });
+    expect(again).toMatchObject({ id: channel.id, status: "connected", chatwootInboxId: channel.chatwootInboxId });
+    expect(await inboxCount(A.id)).toBe(before);
+  });
+
+  it("un número mal tipeado se corrige con el de Meta y no choca con el número que ya funciona", async () => {
+    const { A, ctxA } = await twoTenants();
+    const { channel: working } = await provisionWithChannel(ctxA);
+    const pnid = `3${Date.now()}`.slice(0, 16);
+    const created = await connectWhatsapp(ctxA, { displayName: "Segundo", phoneNumber: working.phoneNumber, wabaId: working.wabaId, phoneNumberId: pnid, accessToken: token, billingOwnerConfirmed: true });
+    expect(created).toMatchObject({ status: "connected", phoneNumber: `+54911${pnid.slice(-8)}` });
+    expect(created.chatwootInboxId).not.toBe(working.chatwootInboxId);
+    const after = (await listChannels(ctxA)).find((c) => c.id === working.id)!;
+    expect(after).toMatchObject({ status: "connected", phoneNumber: working.phoneNumber, chatwootInboxId: working.chatwootInboxId, phoneNumberId: working.phoneNumberId });
+    expect((await (await getTenantChatwoot(A.id)).client.listInboxes()).payload.filter((i) => i.phone_number === working.phoneNumber)).toHaveLength(1);
+  });
+
+  it("no reutiliza una bandeja de otro Phone Number ID ni toca el número que funciona", async () => {
+    const { ctxA } = await twoTenants();
+    const { channel: working } = await provisionWithChannel(ctxA);
+    const { channel: other } = await provisionWithChannel(ctxA);
+    // registro corrupto: el desconectado apunta al número del que funciona
+    await db.update(channelConnections).set({ status: "disconnected", chatwootInboxId: null, phoneNumberId: `9${working.phoneNumberId}` }).where(eq(channelConnections.id, other.id));
+    const res = await connectWhatsapp(ctxA, { displayName: "Otro", phoneNumber: working.phoneNumber, wabaId: working.wabaId, phoneNumberId: `9${working.phoneNumberId}`, accessToken: token, billingOwnerConfirmed: true });
+    expect(res).toMatchObject({ id: other.id, status: "error" });
+    expect(res.lastError).toMatch(/otro Phone Number ID/);
+    expect((await listChannels(ctxA)).find((c) => c.id === working.id)).toMatchObject({ status: "connected", chatwootInboxId: working.chatwootInboxId });
   });
 });

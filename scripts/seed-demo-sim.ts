@@ -32,7 +32,7 @@ async function main() {
     await provisionChatwootAccount(t.id, null);
     if ((await listChannels(ctx)).length === 0) {
       const suffix = slug === "demo-optica-sur" ? "2" : "1";
-      await connectWhatsapp(ctx, { displayName: "Ventas (DEMO)", phoneNumber: phone, wabaId: `10000000${suffix}`, phoneNumberId: `20000000${suffix}`, accessToken: "EAA-demo-token-solo-simulador-000000", billingOwnerConfirmed: true });
+      await connectWhatsapp(ctx, { displayName: "Ventas (DEMO)", phoneNumber: phone, wabaId: `10000000${suffix}`, phoneNumberId: `2000${phone.slice(-8)}`, accessToken: "EAA-demo-token-solo-simulador-000000", billingOwnerConfirmed: true });
     }
     if ((await listAiConnections(ctx)).length === 0) {
       const c = await createAiConnection(ctx, { provider: "openai_compatible", label: "Simulador IA (DEMO)", apiKey: `sk-demo-${suffixFor(slug)}-0000`, baseUrl: "http://localhost:3012/v1", defaultModel: "gpt-4o-mini" });

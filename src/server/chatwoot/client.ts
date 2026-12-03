@@ -121,6 +121,10 @@ export class ChatwootAccountClient {
   getInbox(inboxId: number) {
     return this.r<{ id: number; name: string; channel_type: string; phone_number?: string; message_templates?: unknown[]; provider_config?: Record<string, unknown> }>("GET", `inboxes/${inboxId}`);
   }
+  /** GET inboxes: `phone_number` viene en canales WhatsApp; `provider_config` solo si el token es administrador. */
+  listInboxes() {
+    return this.r<{ payload: { id: number; name: string; channel_type: string; phone_number?: string | null; provider_config?: Record<string, unknown> | null }[] }>("GET", "inboxes");
+  }
   /** POST inboxes/:id/sync_templates (routes.rb v4.19): Chatwoot vuelve a leer las plantillas de la WABA en Meta. */
   syncTemplates(inboxId: number) {
     return this.r<unknown>("POST", `inboxes/${inboxId}/sync_templates`);

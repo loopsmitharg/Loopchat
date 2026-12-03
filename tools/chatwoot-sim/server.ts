@@ -217,7 +217,8 @@ const server = createServer(async (req, res) => {
     if (mg) {
       const auth = String(req.headers.authorization ?? "");
       if (!auth.startsWith("Bearer EAA")) return json(res, 400, { error: { message: "Invalid OAuth access token (simulado)" } });
-      return json(res, 200, { display_phone_number: "+54 9 11 5555-0000", verified_name: "Empresa Demo", quality_rating: "GREEN", id: mg[1] });
+      // el número se deriva del ID (últimos 8 dígitos) para que cada Phone Number ID tenga su propio número
+      return json(res, 200, { display_phone_number: `+54 9 11 ${mg[1].slice(-8, -4)}-${mg[1].slice(-4)}`, verified_name: "Empresa Demo", quality_rating: "GREEN", id: mg[1] });
     }
 
     // ---------- Platform API ----------
@@ -264,10 +265,13 @@ const server = createServer(async (req, res) => {
         const b = await body(req);
         const ch = b.channel as { phone_number: string; provider_config: Record<string, unknown> };
         if (String(ch.provider_config?.api_key ?? "").startsWith("invalid")) return json(res, 422, { message: "Invalid WhatsApp Cloud API credentials" });
+        // como Chatwoot real: channel_whatsapp.phone_number es único en toda la instalación
+        if ([...accounts.values()].some((a) => a.inboxes.some((i) => i.phone_number === ch.phone_number))) return json(res, 422, { message: "Phone number has already been taken" });
         const inbox = { id: nextId(), name: String(b.name), phone_number: ch.phone_number, provider_config: { ...ch.provider_config, webhook_verify_token: randomBytes(8).toString("hex") } };
         acc.inboxes.push(inbox);
         return json(res, 200, { id: inbox.id, name: inbox.name, channel_type: "Channel::Whatsapp" });
       }
+      if (rest === "inboxes" && req.method === "GET") return json(res, 200, { payload: acc.inboxes.map((i) => ({ id: i.id, name: i.name, channel_type: "Channel::Whatsapp", phone_number: i.phone_number, provider_config: i.provider_config })) });
       if (/^inboxes\/\d+\/sync_templates$/.test(rest) && req.method === "POST") return json(res, 200, {});
       const im = rest.match(/^inboxes\/(\d+)$/);
       if (im) {
