@@ -23,11 +23,12 @@ Leyenda: `IMPLEMENTED` código completo · `VERIFIED_LOCAL` pruebas locales auto
 | 12 QA, seguridad, responsive | VERIFIED_LOCAL | Pruebas reales listadas en `qa-final.md` |
 | 13 Ship V1 | **VERIFIED_LOCAL / BLOCKED_EXTERNAL** (no `SHIPPED`) | Despliegue y validación real requieren VPS, dominio, Meta y claves IA |
 
-## Reconexión de números de WhatsApp (2026-12-03) — IMPLEMENTED / VERIFIED_LOCAL, sin desplegar
+## Reconexión de números de WhatsApp (2026-12-03) — desplegado `d6564ab`
 
 - Causa en producción: el alta de Todo Trabajo `4bc00e88…` se cargó con el teléfono `+5491130137688` (el del número que funciona, bandeja 8) y el Phone Number ID `1443868652151512`, que según Meta es `+54 9 11 5020-2352` (estado `PENDING`, `platform_type NOT_APPLICABLE`). Chatwoot rechazó la bandeja (`phone_number` es único en toda la instalación); quedó `disconnected` y reintentar daba "ya está conectado en tu empresa". Sin bandeja ni conversaciones propias.
 - Corrección: reconectar recupera el registro desconectado de la misma empresa (cupo y auditoría `channel.reconnected`); el teléfono se toma de Meta; si la cuenta Chatwoot ya tiene la bandeja del número (mismo Phone Number ID, sin otro canal vinculado) se reutiliza. Simulador: unicidad global de teléfono y `GET inboxes`.
 - Local: typecheck OK, unit 173/173, integración 121/121 (4 nuevas en `chatwoot-inbox.test.ts`). Serializador de bandejas de Chatwoot v4.19 revisado en el VPS (devuelve `phone_number`; `provider_config` para administradores).
+- VPS: CI verde; backups `~/pre-reconnect-20261203-221339.dump` y `~/pre-reconnect-chatwoot-20261203-221339.dump`; `git pull` + `up -d --build app worker monitor` + `db:migrate`; health 200 (local y público), Chatwoot 200, sin errores en logs. Canales, bandejas, conteos y webhooks idénticos antes/después; +54 9 11 3013-7688 sigue `CONNECTED`/`GREEN` en Meta. **Pendiente (requiere autorización):** registro en Cloud API de +54 9 11 5020-2352 (Meta: `PENDING`, verificación por código `VERIFIED`, sin PIN de dos pasos), reconexión desde Loopchat y prueba real.
 
 ## Envío en varios mensajes (2026-12-02) — commit `122ae75`
 
