@@ -24,7 +24,8 @@ const SCENARIOS: { id: string; name: string; messages: string[]; expect: Expect 
   { id: "S01", name: "Empleos", messages: ["Hola, busco trabajo en administración en Córdoba."], expect: { bots: ["Asesor de Empleos"], noOpp: true, knowledgeHas: "Ofertas de Postulación Interna" } },
   { id: "S02", name: "Premium", messages: ["¿Cuánto sale el Premium de tres meses?"], expect: { bots: ["Asesor Premium y Beneficios"], catalogHas: "Premium 3 meses" } },
   { id: "S03", name: "ATS", messages: ["Quiero saber si mi currículum pasa un filtro ATS."], expect: { bots: ["Especialista en CV e IA"], knowledgeHas: "ATS" } },
-  { id: "S04", name: "Créditos Harvard", messages: ["¿Cuántos créditos necesito para generar un CV Harvard?"], expect: { bots: ["Especialista en CV e IA"], catalogHas: "5 créditos", knowledgeHas: "Requiere haber completado previamente" } },
+  // los créditos ya no se ofrecen (el análisis ATS lo hace el equipo): solo se verifica el bot que atiende
+  { id: "S04", name: "Créditos Harvard", messages: ["¿Cuántos créditos necesito para generar un CV Harvard?"], expect: { bots: ["Especialista en CV e IA"] } },
   { id: "S05", name: "Empresas", messages: ["Tengo una empresa y quiero publicar una búsqueda de personal."], expect: { bots: ["Asesor de Empresas"], knowledgeHas: "revisión de calidad" } },
   // variante sin "personal" (la IA simulada lo toma como pedido de persona): verifica la oportunidad B2B simulada
   { id: "S05b", name: "Empresas (oportunidad B2B)", messages: ["Tengo una empresa y quiero publicar una oferta para un puesto administrativo en Rosario."], expect: { bots: ["Asesor de Empresas"], pipelineOpp: "B · Empresas B2B" } },

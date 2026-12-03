@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T22:02:47.802Z",
+  "generatedAt": "2026-12-03T22:52:40.305Z",
   "ai": "IA SIMULADA del simulador de Loopchat (determinista; no es un modelo real)",
   "teamId": "d0fa0190-2497-4473-8332-87a434de1e74",
   "results": [
@@ -65,8 +65,12 @@
           "text": "Conocimiento usado: Todo Trabajo — Empleos, postulaciones y canal de difusión, Todo Trabajo — Premium y suscripciones"
         },
         {
+          "kind": "system",
+          "text": "Productos consultados: Canal de Difusión de Empleos (precio: no informado; stock: sin especificar)"
+        },
+        {
           "kind": "bot",
-          "text": "(IA simulada · trato: vos, sin vender) Respuesta para: \"Hola, busco trabajo en administración en Córdoba.\""
+          "text": "(IA simulada · trato: vos, sin vender) Tenemos Canal de Difusión de Empleos: no tengo el precio cargado; si querés lo consulto con el equipo."
         }
       ],
       "opportunities": [],
@@ -75,7 +79,9 @@
           "1. **Ofertas de Postulación Interna (Directas en Plataforma):**\n - El candidato se postula con un clic desde Todo Trabajo.\n - Al aplicar, el candidato desbloque",
           "### 2.1. Planes de Suscripción Premium para Candidatos\nLa plataforma ofrece un nivel de acceso **Estándar (Gratuito)** y **Planes de Suscripción Premium** que d"
         ],
-        "catalog": []
+        "catalog": [
+          "Canal de Difusión de Empleos — precio NO INFORMADO"
+        ]
       }
     },
     {
@@ -225,7 +231,7 @@
         },
         {
           "kind": "system",
-          "text": "Productos consultados: Kit CV Profesional ATS (precio: 17975; stock: sin especificar) · Escáner ATS (precio: 6975; stock: sin especificar) · Suite CV: ATS Check (diagnóstico técnico) (precio: no informado; stock: sin especificar) · Pack Avanzado — 10 créditos (Suite CV) (precio: 10000; stock: sin especificar) · Pack Intermedio — 6 créditos (Suite CV) (precio: 7000; stock: sin especificar)"
+          "text": "Productos consultados: Escáner ATS (precio: 6975; stock: sin especificar) · Kit CV Profesional ATS (precio: 17975; stock: sin especificar)"
         },
         {
           "kind": "action",
@@ -233,7 +239,7 @@
         },
         {
           "kind": "bot",
-          "text": "(IA simulada · trato: vos, muy breve) Tenemos Kit CV Profesional ATS: el precio es ARS 17.975."
+          "text": "(IA simulada · trato: vos, muy breve) Tenemos Escáner ATS: el precio es ARS 6.975."
         }
       ],
       "opportunities": [
@@ -249,11 +255,8 @@
           "### 2.2. Servicios de Optimización de Perfil y Consultoría de Carrera\nServicios personalizados orientados a maximizar la tasa de contacto en entrevistas laboral"
         ],
         "catalog": [
-          "Kit CV Profesional ATS — 17975",
           "Escáner ATS — 6975",
-          "Suite CV: ATS Check (diagnóstico técnico) — precio NO INFORMADO",
-          "Pack Avanzado — 10 créditos (Suite CV) — 10000",
-          "Pack Intermedio — 6 créditos (Suite CV) — 7000"
+          "Kit CV Profesional ATS — 17975"
         ]
       }
     },
@@ -265,14 +268,6 @@
       "checks": [
         {
           "check": "bots que responden = [\"Especialista en CV e IA\"]",
-          "ok": true
-        },
-        {
-          "check": "catálogo provisto incluye \"5 créditos\"",
-          "ok": true
-        },
-        {
-          "check": "conocimiento recuperado incluye \"Requiere haber completado previamente\"",
           "ok": true
         }
       ],
@@ -291,7 +286,6 @@
           "routeAi": false,
           "tools": [
             "classify",
-            "use_knowledge",
             "use_catalog"
           ],
           "blocked": [],
@@ -316,31 +310,19 @@
         },
         {
           "kind": "system",
-          "text": "Conocimiento usado: Todo Trabajo — CV, ATS y herramientas de IA, Todo Trabajo — CV, ATS y herramientas de IA, Todo Trabajo — CV, ATS y herramientas de IA, Todo Trabajo — CV, ATS y herramientas de IA"
-        },
-        {
-          "kind": "system",
-          "text": "Productos consultados: Suite CV: Generador de CV corregido en PDF formato Harvard (5 créditos) (precio: no informado; stock: sin especificar) · Suite CV: Carta de presentación con IA (1 crédito) (precio: no informado; stock: sin especificar) · Suite CV: CV Quality & Job Match con IA (1 crédito) (precio: no informado; stock: sin especificar) · Pack Avanzado — 10 créditos (Suite CV) (precio: 10000; stock: sin especificar) · Pack Intermedio — 6 créditos (Suite CV) (precio: 7000; stock: sin especificar)"
+          "text": "Productos consultados: Kit CV Profesional ATS (precio: 17975; stock: sin especificar) · Escáner ATS (precio: 6975; stock: sin especificar)"
         },
         {
           "kind": "bot",
-          "text": "(IA simulada · trato: vos, muy breve) Tenemos Suite CV: Generador de CV corregido en PDF formato Harvard (5 créditos): no tengo el precio cargado; si querés lo consulto con el equipo."
+          "text": "(IA simulada · trato: vos, muy breve) Tenemos Kit CV Profesional ATS: el precio es ARS 17.975."
         }
       ],
       "opportunities": [],
       "providedToAi": {
-        "knowledge": [
-          "idiomas de fechas.\n - *Resultados cuantificados (10%)*: Presencia de métricas de impacto (`%`, montos, volúmenes, KPIs).\n - Incluye **detector de habilidades té",
-          "eal respaldada por citas del documento original (sin inventar experiencias ni métricas).\n - Exporta un **documento PDF A4 de una sola columna estilo Harvard**, ",
-          "### 2.3. Suite Tecnológica: Analizador de CV con ATS e Inteligencia Artificial\nPlataforma propietaria basada en **créditos prepagos** para el diagnóstico, mejor",
-          "#### Módulos y Consumo de Créditos de la Suite CV\n1. **ATS Check (Diagnóstico Técnico Determinístico) — *Sin costo de créditos al cargar el CV***\n - Soporta car"
-        ],
+        "knowledge": [],
         "catalog": [
-          "Suite CV: Generador de CV corregido en PDF formato Harvard (5 créditos) — precio NO INFORMADO",
-          "Suite CV: Carta de presentación con IA (1 crédito) — precio NO INFORMADO",
-          "Suite CV: CV Quality & Job Match con IA (1 crédito) — precio NO INFORMADO",
-          "Pack Avanzado — 10 créditos (Suite CV) — 10000",
-          "Pack Intermedio — 6 créditos (Suite CV) — 7000"
+          "Kit CV Profesional ATS — 17975",
+          "Escáner ATS — 6975"
         ]
       }
     },
@@ -724,7 +706,7 @@
         },
         {
           "kind": "system",
-          "text": "Conocimiento usado: Todo Trabajo — Premium y suscripciones, Todo Trabajo — Empresas y reclutamiento (B2B), Todo Trabajo — Premium y suscripciones, Todo Trabajo — Directorio de profesionales independientes"
+          "text": "Conocimiento usado: Todo Trabajo — Premium y suscripciones, Todo Trabajo — Empresas y reclutamiento (B2B), Todo Trabajo — Premium y suscripciones, Todo Trabajo — CV, ATS y herramientas de IA"
         },
         {
           "kind": "bot",
@@ -737,7 +719,7 @@
           "#### Comparativa de Beneficios: Estándar vs. Premium\n| Característica / Beneficio | Plan Estándar (Sin Suscripción) | Plan Premium Activo |\n| :--- | :---: | :--",
           "- **Alta y Gestión de Perfil Corporativo:** Registro de razón social/nombre comercial, CUIT, descripción institucional, ubicación exacta y canales de contacto.\n",
           "### 2.1. Planes de Suscripción Premium para Candidatos\nLa plataforma ofrece un nivel de acceso **Estándar (Gratuito)** y **Planes de Suscripción Premium** que d",
-          "- **Modalidades de Trabajo:** Presencial, Remoto o Híbrido.\n- **Esquemas de Honorarios:**\n - *Costo Fijo* (monto expresado en ARS).\n - *Rango de Precio* (mínimo"
+          "### 2.2. Servicios de Optimización de Perfil y Consultoría de Carrera\nServicios personalizados orientados a maximizar la tasa de contacto en entrevistas laboral"
         ],
         "catalog": []
       }
@@ -897,11 +879,11 @@
         },
         {
           "kind": "system",
-          "text": "Conocimiento usado: Todo Trabajo — CV, ATS y herramientas de IA, Todo Trabajo — CV, ATS y herramientas de IA"
+          "text": "Conocimiento usado: Todo Trabajo — CV, ATS y herramientas de IA"
         },
         {
           "kind": "system",
-          "text": "Productos consultados: Kit CV Profesional ATS (precio: 17975; stock: sin especificar) · Suite CV: ATS Check (diagnóstico técnico) (precio: no informado; stock: sin especificar) · Suite CV: Carta de presentación con IA (1 crédito) (precio: no informado; stock: sin especificar) · Suite CV: Generador de CV corregido en PDF formato Harvard (5 créditos) (precio: no informado; stock: sin especificar) · Suite CV: CV Quality & Job Match con IA (1 crédito) (precio: no informado; stock: sin especificar)"
+          "text": "Productos consultados: Kit CV Profesional ATS (precio: 17975; stock: sin especificar) · Escáner ATS (precio: 6975; stock: sin especificar)"
         },
         {
           "kind": "action",
@@ -1736,7 +1718,7 @@
         },
         {
           "kind": "system",
-          "text": "Conocimiento usado: Todo Trabajo — CV, ATS y herramientas de IA, Todo Trabajo — Empleos, postulaciones y canal de difusión, Todo Trabajo — Empresas y reclutamiento (B2B), Todo Trabajo — Directorio de profesionales independientes"
+          "text": "Conocimiento usado: Todo Trabajo — Empleos, postulaciones y canal de difusión, Todo Trabajo — Empresas y reclutamiento (B2B), Todo Trabajo — Directorio de profesionales independientes"
         },
         {
           "kind": "action",
@@ -1757,7 +1739,6 @@
       ],
       "providedToAi": {
         "knowledge": [
-          "### 2.3. Suite Tecnológica: Analizador de CV con ATS e Inteligencia Artificial\nPlataforma propietaria basada en **créditos prepagos** para el diagnóstico, mejor",
           "### 3.2. Motor de Búsqueda y Filtros Avanzados\n- **Filtros dinámicos:** Palabra clave, ubicación libre, área laboral, categoría, provincia (24 jurisdicciones ar",
           "- **Alta y Gestión de Perfil Corporativo:** Registro de razón social/nombre comercial, CUIT, descripción institucional, ubicación exacta y canales de contacto.\n",
           "## 5. Directorio de Servicios Profesionales Independientes\n\nUn mercado interno (*marketplace* de servicios sin comisiones de intermediación) donde los candidato"
@@ -1827,7 +1808,7 @@
         },
         {
           "kind": "system",
-          "text": "Productos consultados: Kit CV Profesional ATS (precio: 17975; stock: sin especificar) · Suite CV: ATS Check (diagnóstico técnico) (precio: no informado; stock: sin especificar) · Suite CV: Carta de presentación con IA (1 crédito) (precio: no informado; stock: sin especificar) · Suite CV: Generador de CV corregido en PDF formato Harvard (5 créditos) (precio: no informado; stock: sin especificar) · Suite CV: CV Quality & Job Match con IA (1 crédito) (precio: no informado; stock: sin especificar)"
+          "text": "Productos consultados: Kit CV Profesional ATS (precio: 17975; stock: sin especificar) · Escáner ATS (precio: 6975; stock: sin especificar)"
         },
         {
           "kind": "action",
@@ -1852,10 +1833,7 @@
         ],
         "catalog": [
           "Kit CV Profesional ATS — 17975",
-          "Suite CV: ATS Check (diagnóstico técnico) — precio NO INFORMADO",
-          "Suite CV: Carta de presentación con IA (1 crédito) — precio NO INFORMADO",
-          "Suite CV: Generador de CV corregido en PDF formato Harvard (5 créditos) — precio NO INFORMADO",
-          "Suite CV: CV Quality & Job Match con IA (1 crédito) — precio NO INFORMADO"
+          "Escáner ATS — 6975"
         ]
       }
     },
@@ -1916,7 +1894,7 @@
         },
         {
           "kind": "system",
-          "text": "Productos consultados: Escáner ATS (precio: 6975; stock: sin especificar) · Kit CV Profesional ATS (precio: 17975; stock: sin especificar) · Suite CV: ATS Check (diagnóstico técnico) (precio: no informado; stock: sin especificar) · Pack Avanzado — 10 créditos (Suite CV) (precio: 10000; stock: sin especificar) · Pack Intermedio — 6 créditos (Suite CV) (precio: 7000; stock: sin especificar)"
+          "text": "Productos consultados: Escáner ATS (precio: 6975; stock: sin especificar) · Kit CV Profesional ATS (precio: 17975; stock: sin especificar)"
         },
         {
           "kind": "action",
@@ -1939,10 +1917,7 @@
         "knowledge": [],
         "catalog": [
           "Escáner ATS — 6975",
-          "Kit CV Profesional ATS — 17975",
-          "Suite CV: ATS Check (diagnóstico técnico) — precio NO INFORMADO",
-          "Pack Avanzado — 10 créditos (Suite CV) — 10000",
-          "Pack Intermedio — 6 créditos (Suite CV) — 7000"
+          "Kit CV Profesional ATS — 17975"
         ]
       }
     },
@@ -2004,7 +1979,7 @@
         },
         {
           "kind": "system",
-          "text": "Conocimiento usado: Todo Trabajo — CV, ATS y herramientas de IA, Todo Trabajo — CV, ATS y herramientas de IA, Todo Trabajo — CV, ATS y herramientas de IA"
+          "text": "Conocimiento usado: Todo Trabajo — CV, ATS y herramientas de IA"
         },
         {
           "kind": "system",
@@ -2029,9 +2004,7 @@
       ],
       "providedToAi": {
         "knowledge": [
-          "### 2.2. Servicios de Optimización de Perfil y Consultoría de Carrera\nServicios personalizados orientados a maximizar la tasa de contacto en entrevistas laboral",
-          "### 2.3. Suite Tecnológica: Analizador de CV con ATS e Inteligencia Artificial\nPlataforma propietaria basada en **créditos prepagos** para el diagnóstico, mejor",
-          "eal respaldada por citas del documento original (sin inventar experiencias ni métricas).\n - Exporta un **documento PDF A4 de una sola columna estilo Harvard**, "
+          "### 2.2. Servicios de Optimización de Perfil y Consultoría de Carrera\nServicios personalizados orientados a maximizar la tasa de contacto en entrevistas laboral"
         ],
         "catalog": [
           "Entrenamiento de Entrevista Laboral — 24999"
