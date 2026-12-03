@@ -1,13 +1,14 @@
 /**
- * Envío en varios mensajes ("como una persona"): cada bloque separado por una línea en blanco es un
- * mensaje de WhatsApp aparte. Lo que pase del máximo se une al último para no inundar el chat.
+ * Envío en varios mensajes ("como una persona"): la IA separa cada mensaje con una línea que solo
+ * contiene "---". Los renglones en blanco quedan DENTRO del mensaje (punto y aparte). Lo que pase
+ * del máximo se une al último para no inundar el chat.
  */
 export const MAX_SPLIT_MESSAGES = 6;
 
 export function splitIntoMessages(text: string, max = MAX_SPLIT_MESSAGES): string[] {
   const parts = text
     .replace(/\r/g, "")
-    .split(/\n[ \t]*\n/)
+    .split(/^[ \t]*-{3,}[ \t]*$/m)
     .map((p) => p.trim())
     .filter(Boolean);
   if (parts.length <= max) return parts;

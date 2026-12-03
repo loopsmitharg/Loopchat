@@ -35,7 +35,7 @@ export function resolvePersona(p: BotConfig["personality"], role: string, brand?
   const b = p.inheritBrand && brand ? brand : null;
   const lines: string[] = [`Idioma principal: ${LANG[p.language]}.${p.matchCustomerLanguage ? " Si el cliente escribe en otro idioma, respondé en el idioma del cliente." : ""}`];
   if (p.splitMessages)
-    lines.push("Mensajes: escribí como una persona en WhatsApp, en 2 o 3 mensajes cortos. Separá cada mensaje con una línea en blanco: cada bloque se envía aparte. Dentro de un mismo mensaje no dejes líneas en blanco (usá un solo Enter).");
+    lines.push('Mensajes: escribí como una persona en WhatsApp, en 2 o 3 mensajes cortos. Separá cada mensaje con una línea que contenga solo "---": cada bloque se envía aparte. Un renglón en blanco no separa mensajes, queda como espacio dentro del mismo mensaje.');
 
   // formalidad y tratamiento
   let formality: FormalityValue | null = p.formality;
