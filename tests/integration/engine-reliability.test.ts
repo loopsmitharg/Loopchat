@@ -98,6 +98,40 @@ describe("mensajes en ráfaga (regresión P0-02 / S24)", () => {
     expect(conv.pendingBotMessage).toBeNull();
   });
 
+  it("con espera configurada, varios mensajes seguidos reciben una sola respuesta (al inicio y en espera)", async () => {
+    const { ctxA } = await twoTenants();
+    const { accountId } = await provisionWithChannel(ctxA);
+    await setup(ctxA, { config: { operation: { waitForMoreSeconds: 2 } } });
+    ai.push(decision({ reply: "Respuesta única" }), decision({ reply: "Segunda respuesta" }));
+    const ph = phone();
+    const r1 = await simIncoming(accountId, { phone: ph, content: "hola" });
+    await settle(600);
+    await simIncoming(accountId, { phone: ph, content: "quiero un taladro" });
+    await settle(600);
+    await simIncoming(accountId, { phone: ph, content: "inalámbrico" });
+    await settle(600);
+    expect(ai.calls).toHaveLength(0); // sigue esperando: el último mensaje corrió la espera
+    await sleep(2200);
+    await settle();
+    expect(await outgoing(accountId, r1.conversationId)).toEqual(["Respuesta única"]);
+    expect(ai.calls).toHaveLength(1);
+    expect(ai.lastUser(0)).toBe("inalámbrico");
+    // ejecución en espera de respuesta: otra ráfaga también se responde una sola vez
+    await simIncoming(accountId, { phone: ph, content: "y" });
+    await settle(600);
+    await simIncoming(accountId, { phone: ph, content: "cuánto sale?" });
+    await settle(600);
+    expect(ai.calls).toHaveLength(1);
+    await sleep(2200);
+    await settle();
+    expect(await outgoing(accountId, r1.conversationId)).toEqual(["Respuesta única", "Segunda respuesta"]);
+    expect(ai.calls).toHaveLength(2);
+    expect(ai.lastUser(1)).toBe("cuánto sale?");
+    await sleep(2200);
+    await settle();
+    expect(ai.calls).toHaveLength(2); // no queda una respuesta tardía pendiente
+  }, 25000);
+
   it("disparos concurrentes y fuera de orden: una sola ejecución activa; un mensaje viejo no pisa uno nuevo", async () => {
     const { A, ctxA } = await twoTenants();
     const { accountId } = await provisionWithChannel(ctxA);

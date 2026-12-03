@@ -55,6 +55,15 @@ async function resolveTarget(tenantId: string, conv: typeof conversations.$infer
   return pin ? { botId: chosen!, versionId: pin.versionId } : null;
 }
 
+/** Espera configurada del bot antes de responder (junta mensajes seguidos del cliente). */
+async function waitMsOf(tenantId: string, botId: string, versionId: string) {
+  const [bot, version] = await Promise.all([
+    db.query.bots.findFirst({ where: and(eq(bots.id, botId), eq(bots.tenantId, tenantId)) }),
+    db.query.botVersions.findFirst({ where: and(eq(botVersions.id, versionId), eq(botVersions.tenantId, tenantId)) }),
+  ]);
+  return bot && version ? settingsFromVersion(bot, version.settings).config.operation.waitForMoreSeconds * 1000 : 0;
+}
+
 export type IncomingInput = { tenantId: string; conversationId: string; chatwootMessageId: number; text: string; hasAttachments?: boolean };
 
 const messageIdOfTrigger = (triggerKey: string) => Number(triggerKey.match(/^msg:(\d+)$/)?.[1] ?? 0);
@@ -104,7 +113,7 @@ async function parkPending(conversationId: string, p: PendingBotMessage) {
 }
 
 /** Toma (y borra) atómicamente el mensaje pendiente: solo un proceso lo procesa. */
-async function claimPending(conversationId: string): Promise<PendingBotMessage | null> {
+export async function claimPending(conversationId: string): Promise<PendingBotMessage | null> {
   const r = await db.execute<{ p: PendingBotMessage }>(sql`
     update conversations c set pending_bot_message = null
     from (select id, pending_bot_message as p from conversations where id = ${conversationId} and pending_bot_message is not null for update) old
@@ -141,7 +150,10 @@ export async function triggerBotForIncoming(input: IncomingInput): Promise<{ sta
 
   const waiting = await db.query.flowRuns.findFirst({ where: and(eq(flowRuns.tenantId, input.tenantId), eq(flowRuns.conversationId, conv.id), eq(flowRuns.status, "waiting")) });
   if (waiting) {
-    await enqueue("flow.run", { runId: waiting.id, mode: "reply", message, messageId: input.chatwootMessageId, hasAttachments: Boolean(input.hasAttachments) }, { tenantId: input.tenantId, dedupKey: `reply:${waiting.id}:${input.chatwootMessageId}`, maxAttempts: 3 });
+    const waitMs = await waitMsOf(input.tenantId, waiting.botId, waiting.versionId);
+    // con espera: el mensaje queda como el último recibido; si llega otro antes, esta respuesta se descarta
+    if (waitMs > 0) await parkPending(conv.id, pending);
+    await enqueue("flow.run", { runId: waiting.id, mode: "reply", message, messageId: input.chatwootMessageId, hasAttachments: Boolean(input.hasAttachments), waitMs }, { tenantId: input.tenantId, dedupKey: `reply:${waiting.id}:${input.chatwootMessageId}`, maxAttempts: 3, runAt: new Date(Date.now() + waitMs) });
     return { started: true, runId: waiting.id, resumed: true };
   }
 
@@ -150,6 +162,7 @@ export async function triggerBotForIncoming(input: IncomingInput): Promise<{ sta
 
   const target = await resolveTarget(input.tenantId, conv);
   if (!target) return { started: false, reason: "no_bot" };
+  const waitMs = await waitMsOf(input.tenantId, target.botId, target.versionId);
   // inserción de la ejecución y su trabajo en la misma transacción (no quedan ejecuciones huérfanas)
   const run = await db.transaction(async (tx) => {
     const [r] = await tx
@@ -157,7 +170,7 @@ export async function triggerBotForIncoming(input: IncomingInput): Promise<{ sta
       .values({ tenantId: input.tenantId, botId: target.botId, versionId: target.versionId, conversationId: conv.id, triggerKey: `msg:${input.chatwootMessageId}`, status: "queued", context: { lastMessage: message, vars: {} } })
       .onConflictDoNothing()
       .returning();
-    if (r) await enqueue("flow.run", { runId: r.id, mode: "start", message }, { tenantId: input.tenantId, dedupKey: `start:${r.id}`, maxAttempts: 3 }, tx);
+    if (r) await enqueue("flow.run", { runId: r.id, mode: "start", message, waitMs }, { tenantId: input.tenantId, dedupKey: `start:${r.id}`, maxAttempts: 3, runAt: new Date(Date.now() + waitMs) }, tx);
     return r ?? null;
   });
   if (run) return { started: true, runId: run.id };

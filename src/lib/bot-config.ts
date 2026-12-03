@@ -169,6 +169,8 @@ export const operationConfigSchema = z.object({
   maxAiCallsPerConversation: z.number().int().min(0).max(500).default(40),
   /** Llamadas a la IA por contacto en 24 h, sumando todas sus conversaciones (0 = sin límite): frena consumos abusivos. */
   maxAiCallsPerContactPerDay: z.number().int().min(0).max(5000).default(60),
+  /** Segundos de espera tras el último mensaje del cliente antes de responder (0 = al instante): junta mensajes seguidos en una sola respuesta. */
+  waitForMoreSeconds: z.number().int().min(0).max(60).default(0),
 });
 
 export const botConfigSchema = z.object({

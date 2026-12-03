@@ -15,7 +15,7 @@ import { retryOutbound, sendOutbound } from "../services/outbound";
 import { splitIntoMessages, typingDelayMs } from "@/lib/message-split";
 import { completeAiCall, getPlanState, isOperational, reserveAiCall } from "../services/usage";
 import { AiOutputInvalid, applyOpportunity, BotAuthorityLost, runAiTurn, type BotAuthority, type TurnLog } from "./ai-turn";
-import { drainPendingMessage } from "./trigger";
+import { claimPending, drainPendingMessage } from "./trigger";
 import { runFlow, type AiNodeResult, type FlowContext, type FlowEffects, type RunOutcome } from "./interpreter";
 import { checkInsult, handoffWithPolicy, OUT_OF_HOURS_NOTE, type HandoffCode } from "./policy";
 import { settingsFromVersion, type BotSettings } from "./settings";
@@ -238,7 +238,8 @@ function scrub(context: FlowContext): Record<string, unknown> {
   return { intent: context.intent ?? null, vars: Object.fromEntries(Object.entries(context.vars).filter(([k]) => !hidden.has(k))) };
 }
 
-export type RunJob = { runId: string; mode: "start" | "reply" | "timeout"; message?: string; expectStep?: number; messageId?: number; hasAttachments?: boolean };
+/** waitMs: espera configurada para juntar mensajes seguidos del cliente (0 o ausente = sin espera). */
+export type RunJob = { runId: string; mode: "start" | "reply" | "timeout"; message?: string; expectStep?: number; messageId?: number; hasAttachments?: boolean; waitMs?: number };
 
 const sameDay = (iso: string | undefined, now: Date) => Boolean(iso) && iso!.slice(0, 10) === now.toISOString().slice(0, 10);
 
@@ -352,6 +353,21 @@ async function executeRunJobInner(job: RunJob, attempt: number, maxAttempts: num
     return { skipped: true };
   }
   if (job.mode === "timeout" && (run0.status !== "waiting" || run0.stepCount !== job.expectStep)) return { skipped: true };
+  if (job.waitMs && (job.mode === "start" || job.mode === "reply")) {
+    const conv0 = await db.query.conversations.findFirst({ columns: { pendingBotMessage: true }, where: eq(conversations.id, run0.conversationId) });
+    const p = conv0?.pendingBotMessage;
+    if (job.mode === "reply" && p) {
+      // llegó otro mensaje después de este: su propio trabajo responde a todos (están en el historial)
+      if (p.chatwootMessageId > job.messageId!) return { skipped: true };
+      await db.execute(sql`update conversations set pending_bot_message = null where id = ${run0.conversationId} and (pending_bot_message->>'chatwootMessageId')::bigint = ${job.messageId!}`);
+    }
+    // inicio: el cliente sigue escribiendo → se corre la espera hasta después de su último mensaje
+    const due = job.mode === "start" && p ? new Date(p.at).getTime() + job.waitMs : 0;
+    if (due > Date.now() + 500) {
+      await enqueue("flow.run", { ...job }, { tenantId: run0.tenantId, dedupKey: `start:${run0.id}:${p!.chatwootMessageId}`, maxAttempts: 3, runAt: new Date(due) });
+      return { skipped: true };
+    }
+  }
   // lease: una ejecución "running" solo se retoma si el lease del proceso anterior venció (caída)
   const claimable = job.mode === "start" ? ["queued"] : ["waiting"];
   const claimed = await db
@@ -365,6 +381,14 @@ async function executeRunJobInner(job: RunJob, attempt: number, maxAttempts: num
     return { skipped: true };
   }
   let run = claimed[0];
+  if (job.mode === "start" && job.waitMs) {
+    // mensajes que llegaron durante la espera: se responde a todos juntos tomando el último como disparador
+    const p = await claimPending(run.conversationId);
+    if (p) {
+      job = { ...job, message: p.text || (p.hasAttachments ? "(el cliente envió un adjunto)" : "") };
+      run = { ...run, context: { ...(run.context as Record<string, unknown>), lastMessage: job.message } };
+    }
+  }
   let version = await db.query.botVersions.findFirst({ where: eq(botVersions.id, run.versionId) });
   let bot = await db.query.bots.findFirst({ where: eq(bots.id, run.botId) });
   if (!version || !bot) {
