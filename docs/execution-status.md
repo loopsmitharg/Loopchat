@@ -29,6 +29,7 @@ Leyenda: `IMPLEMENTED` código completo · `VERIFIED_LOCAL` pruebas locales auto
 - Todo Trabajo: espera de 15 s en los 7 bots; saludo "Hola!, estamos para asistirte" sin nombre propio; preguntas sin "¿" de apertura.
 - Local: typecheck OK, unit 173/173, `engine-reliability` 17/17 (nuevo caso de ráfaga con espera), simulaciones 24/24, flujos con IA real (Kit CV, Escáner, Recepción, Empleos) OK.
 - VPS: backup `~/pre-bots-20261204-001115.dump`; equipo v15; Especialista en CV v15, Recepción v13, resto v14; todos `varios_mensajes` y `espera_15s`; health 200 local y público. Conversaciones abiertas siguen con la versión anterior hasta resolverse.
+- `2bc2d25`: adjunto sin texto (audio, foto, archivo) → "No puedo escuchar audios ni ver archivos por acá, me lo escribís?" (probado con IA real; simulaciones 24/24). VPS: backup `~/pre-bots-20261204-003016.dump`, equipo v16, Especialista en CV v16, Recepción v14, resto v15; health 200.
 
 ## Reconexión de números de WhatsApp (2026-12-03) — desplegado `d6564ab`
 
