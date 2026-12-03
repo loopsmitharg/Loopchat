@@ -23,6 +23,13 @@ Leyenda: `IMPLEMENTED` código completo · `VERIFIED_LOCAL` pruebas locales auto
 | 12 QA, seguridad, responsive | VERIFIED_LOCAL | Pruebas reales listadas en `qa-final.md` |
 | 13 Ship V1 | **VERIFIED_LOCAL / BLOCKED_EXTERNAL** (no `SHIPPED`) | Despliegue y validación real requieren VPS, dominio, Meta y claves IA |
 
+## Espera para juntar mensajes seguidos + Todo Trabajo sin "Alex" (2026-12-04) — desplegado `a7226bb`
+
+- Opción por bot `operation.waitForMoreSeconds` (0 por defecto, sin cambio para otras empresas): la respuesta se programa N s después del último mensaje del cliente; si llegan más, la espera se corre y se responde una sola vez (el disparador pasa a ser el último mensaje; el historial trae todos). Sin interfaz por ahora: se configura por script.
+- Todo Trabajo: espera de 15 s en los 7 bots; saludo "Hola!, estamos para asistirte" sin nombre propio; preguntas sin "¿" de apertura.
+- Local: typecheck OK, unit 173/173, `engine-reliability` 17/17 (nuevo caso de ráfaga con espera), simulaciones 24/24, flujos con IA real (Kit CV, Escáner, Recepción, Empleos) OK.
+- VPS: backup `~/pre-bots-20261204-001115.dump`; equipo v15; Especialista en CV v15, Recepción v13, resto v14; todos `varios_mensajes` y `espera_15s`; health 200 local y público. Conversaciones abiertas siguen con la versión anterior hasta resolverse.
+
 ## Reconexión de números de WhatsApp (2026-12-03) — desplegado `d6564ab`
 
 - Causa en producción: el alta de Todo Trabajo `4bc00e88…` se cargó con el teléfono `+5491130137688` (el del número que funciona, bandeja 8) y el Phone Number ID `1443868652151512`, que según Meta es `+54 9 11 5020-2352` (estado `PENDING`, `platform_type NOT_APPLICABLE`). Chatwoot rechazó la bandeja (`phone_number` es único en toda la instalación); quedó `disconnected` y reintentar daba "ya está conectado en tu empresa". Sin bandeja ni conversaciones propias.
