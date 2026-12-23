@@ -23,6 +23,14 @@ Leyenda: `IMPLEMENTED` código completo · `VERIFIED_LOCAL` pruebas locales auto
 | 12 QA, seguridad, responsive | VERIFIED_LOCAL | Pruebas reales listadas en `qa-final.md` |
 | 13 Ship V1 | **VERIFIED_LOCAL / BLOCKED_EXTERNAL** (no `SHIPPED`) | Despliegue y validación real requieren VPS, dominio, Meta y claves IA |
 
+## Todo Trabajo: proceso de compra de Kit CV y Escáner ATS (2026-12-23) — IMPLEMENTED + VERIFIED_LOCAL, **sin desplegar**
+
+- Los dos servicios son los flujos A y B del bot "Especialista en CV e IA". La IA solo informa eventos; el servidor envía los textos fijos y controla los pasos (`src/lib/checkout.ts`, `config.checkout`, apagado por defecto). Textos y precios: `CHECKOUT_FLOWS` en `scripts/lib/todo-trabajo-data.ts`.
+- Pago: no hay integración con el medio de cobro. "Ya pagué" crea la tarea "Validar pago" y no deriva; lo confirma una persona con "Confirmar pago recibido" en la ficha de la conversación (`POST /api/v1/conversations/:id/payment`). Kit → ofrece 48 h y deriva según la respuesta; Escáner → deriva.
+- Migración `0006_checkout.sql`: columna nullable `conversations.checkout` (reversión: `alter table conversations drop column checkout`).
+- Pruebas: typecheck y lint OK; integración con el bot real e IA guionada; E2E del botón a 1440/768/390 px. Única falla: `ssrf.test.ts` ('localhost.' no resuelve en este contenedor), ya fallaba antes del cambio. Simulaciones 19/24: las 5 restantes comprueban texto del dossier real, que no estaba disponible (se usó uno sintético).
+- NOT_DONE: prueba con IA real, despliegue (backup, migración, rebuild de app y worker, setup) y prueba real por WhatsApp. Las conversaciones abiertas siguen con la versión anterior del equipo hasta resolverse.
+
 ## Espera para juntar mensajes seguidos + Todo Trabajo sin "Alex" (2026-12-04) — desplegado `a7226bb`
 
 - Opción por bot `operation.waitForMoreSeconds` (0 por defecto, sin cambio para otras empresas): la respuesta se programa N s después del último mensaje del cliente; si llegan más, la espera se corre y se responde una sola vez (el disparador pasa a ser el último mensaje; el historial trae todos). Sin interfaz por ahora: se configura por script.

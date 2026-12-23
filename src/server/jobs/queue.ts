@@ -10,7 +10,8 @@ export type JobKind =
   | "chatwoot.reconcile_account"
   | "flow.run"
   | "flow.resume"
-  | "team.automation";
+  | "team.automation"
+  | "checkout.paid";
 
 export async function enqueue(
   kind: JobKind,

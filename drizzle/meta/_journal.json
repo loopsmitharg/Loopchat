@@ -43,6 +43,13 @@
       "when": 1793850057787,
       "tag": "0005_ops",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798063791673,
+      "tag": "0006_checkout",
+      "breakpoints": true
     }
   ]
 }

@@ -38,6 +38,11 @@ async function handle(job: ClaimedJob) {
       await executeRunJob(job.payload as never, job.attempts, job.maxAttempts, { owner: `${job.owner}:${job.id}` });
       return;
     }
+    case "checkout.paid": {
+      const { continueAfterPayment } = await import("../services/checkout");
+      await continueAfterPayment(job.tenantId!, job.payload as never, job.attempts >= job.maxAttempts);
+      return;
+    }
     case "team.automation": {
       const { runTeamAutomations } = await import("../teams/automations");
       await runTeamAutomations(job.tenantId!, job.payload as never);

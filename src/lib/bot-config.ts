@@ -173,6 +173,38 @@ export const operationConfigSchema = z.object({
   waitForMoreSeconds: z.number().int().min(0).max(60).default(0),
 });
 
+const checkoutMessages = z.array(z.string().trim().min(1).max(1500)).max(6);
+/**
+ * Proceso de compra por chat con textos fijos (ver src/lib/checkout.ts). Sin flujos = apagado.
+ * Cada elemento de una lista de mensajes se envía como un mensaje de WhatsApp aparte.
+ */
+export const checkoutConfigSchema = z.object({
+  flows: z
+    .array(
+      z.object({
+        key: z.string().regex(/^[a-z0-9_]{2,40}$/),
+        label: z.string().trim().min(2).max(80),
+        amount: z.number().positive().max(1e10),
+        /** Presentación fija (vacío = la presenta la IA con sus instrucciones). */
+        offer: checkoutMessages.default([]),
+        offerWhen: z.string().trim().max(300).default(""),
+        startWhen: z.string().trim().min(3).max(300),
+        /** Pedido del correo; datos de pago; aviso de pago confirmado. */
+        request: checkoutMessages.min(1),
+        payment: checkoutMessages.min(1),
+        paid: checkoutMessages.default([]),
+        /** Textos que solo puede enviar el sistema (alias, titular). */
+        protectedTerms: z.array(z.string().trim().min(3).max(80)).max(10).default([]),
+        /** Qué tiene que hacer la persona que recibe la conversación al confirmarse el pago. */
+        paidHandoffNote: z.string().trim().max(200).default(""),
+        /** Adicional que se ofrece recién con el pago base confirmado. */
+        upsell: z.object({ label: z.string().trim().min(2).max(80), amount: z.number().positive().max(1e10), messages: checkoutMessages.min(1) }).nullable().default(null),
+      }),
+    )
+    .max(5)
+    .default([]),
+});
+
 export const botConfigSchema = z.object({
   handoff: handoffConfigSchema.prefault({}),
   control: controlConfigSchema.prefault({}),
@@ -187,11 +219,12 @@ export const botConfigSchema = z.object({
   behavior: behaviorConfigSchema.prefault({}),
   knowledge: knowledgeConfigSchema.prefault({}),
   operation: operationConfigSchema.prefault({}),
+  checkout: checkoutConfigSchema.prefault({}),
 });
 
 export type BotConfig = z.output<typeof botConfigSchema>;
 export type BotConfigInput = z.input<typeof botConfigSchema>;
-export const BOT_CONFIG_SECTIONS = ["handoff", "control", "personality", "hours", "tools", "catalog", "memory", "objectives", "pipeline", "identity", "behavior", "knowledge", "operation"] as const;
+export const BOT_CONFIG_SECTIONS = ["handoff", "control", "personality", "hours", "tools", "catalog", "memory", "objectives", "pipeline", "identity", "behavior", "knowledge", "operation", "checkout"] as const;
 export type BotConfigSection = (typeof BOT_CONFIG_SECTIONS)[number];
 
 /** Esquema de sección sin valores por defecto: en un parche, un campo ausente NO se modifica. */
@@ -215,6 +248,7 @@ const SECTION_SCHEMAS = {
   behavior: behaviorConfigSchema,
   knowledge: knowledgeConfigSchema,
   operation: operationConfigSchema,
+  checkout: checkoutConfigSchema,
 } as const;
 
 export type BotConfigPatch = { [K in BotConfigSection]?: Partial<z.input<(typeof SECTION_SCHEMAS)[K]>> };

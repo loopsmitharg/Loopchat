@@ -19,3 +19,8 @@ export function splitIntoMessages(text: string, max = MAX_SPLIT_MESSAGES): strin
 export function typingDelayMs(text: string): number {
   return Math.min(4000, 1200 + text.length * 20);
 }
+
+/** Mensajes a enviar: se separan si el bot tiene la opción activada o usa textos fijos de un proceso de compra. */
+export function outgoingParts(text: string, config: { personality: { splitMessages: boolean }; checkout: { flows: unknown[] } }): string[] {
+  return config.personality.splitMessages || config.checkout.flows.length ? splitIntoMessages(text) : [text];
+}

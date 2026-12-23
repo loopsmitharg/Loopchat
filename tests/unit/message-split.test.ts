@@ -3,7 +3,7 @@ import { splitIntoMessages, typingDelayMs } from "@/lib/message-split";
 
 describe("envío en varios mensajes", () => {
   it("cada bloque separado por una línea --- es un mensaje; los renglones en blanco quedan dentro", () => {
-    expect(splitIntoMessages("Hola, soy Alex\n---\n¿Qué área te interesa?\n---\n*Ficha*\n\nDetalle.\n• uno")).toEqual(["Hola, soy Alex", "¿Qué área te interesa?", "*Ficha*\n\nDetalle.\n• uno"]);
+    expect(splitIntoMessages("Hola!, estamos para asistirte\n---\n¿Qué área te interesa?\n---\n*Ficha*\n\nDetalle.\n• uno")).toEqual(["Hola!, estamos para asistirte", "¿Qué área te interesa?", "*Ficha*\n\nDetalle.\n• uno"]);
   });
   it("sin --- es un solo mensaje; ignora espacios, \\r y guiones dentro del texto", () => {
     expect(splitIntoMessages("a\n\nb")).toEqual(["a\n\nb"]);

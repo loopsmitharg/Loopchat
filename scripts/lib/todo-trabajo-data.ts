@@ -23,7 +23,7 @@ export const COMPANY_PROFILE = {
     languages: ["es"] as ("es" | "en" | "pt")[],
     contactChannels: "Instagram @todotrabajo.ar · TikTok @todotrabajo.ar · Facebook: Todotrabajo Ar",
     extraInfo:
-      "No están informados correos, teléfonos, domicilios ni horarios de atención: no inventarlos. Si el cliente los pide, ofrecer las redes oficiales o derivar a una persona.",
+      "No están informados teléfonos, domicilios, horarios de atención ni otros correos que el del PROCESO DE COMPRA de servicios de CV: no inventarlos. Si el cliente los pide, ofrecer las redes oficiales o derivar a una persona.",
   },
   objectives: {
     primary: "customer_service" as const,
@@ -54,11 +54,11 @@ export const COMPANY_RULES: Rule[] = [
   { text: "No prometer empleo, entrevistas ni contrataciones. Premium y los servicios de CV mejoran la visibilidad y el perfil, pero no garantizan conseguir trabajo.", category: "sales_conduct" },
   { text: "No afirmar que una empresa está contratando ni inventar vacantes, empresas o salarios: no hay acceso en tiempo real a las ofertas. Ofrecer el canal de ofertas por WhatsApp de su zona.", category: "sales_conduct" },
   { text: "No inventar saldos de puntos ni afirmar que un referido generó puntos: no hay acceso a la cuenta del usuario. Indicar que se ven en su panel o derivar a una persona.", category: "other" },
-  { text: "No confirmar pagos, activaciones, acreditaciones, canjes ni transferencias: no hay herramientas para verificarlos. Registrar el caso y derivar a una persona del equipo.", category: "payments" },
+  { text: "No confirmar pagos, activaciones, acreditaciones, canjes ni transferencias: solo una persona del equipo puede verificarlos. En el PROCESO DE COMPRA de un servicio de CV, el sistema avisa al equipo; en los demás casos, registrar y derivar a una persona.", category: "payments" },
   { text: "No afirmar que se procesó una postulación, que se publicó una oferta o perfil, o que se analizó un CV: el chat no ejecuta esas acciones en la plataforma.", category: "other" },
   { text: "No modificar ni prometer cambios de suscripciones, puntos, pagos, reintegros o datos comerciales. Esas operaciones las hace una persona autorizada.", category: "payments" },
   { text: "Nunca pedir contraseñas, códigos de verificación, CBU, datos de tarjeta, DNI, CUIL ni datos de salud. Si el cliente los envía, pedirle que no los comparta por chat y no usarlos.", category: "privacy" },
-  { text: "La carga y el análisis de CVs los hace el equipo de Todo Trabajo, no el usuario en la web: no digas que lo cargue en la plataforma ni pidas el CV por chat. Para avanzar, registrá el interés y ofrecé que una persona del equipo lo contacte.", category: "privacy" },
+  { text: "La carga y el análisis de CVs los hace el equipo de Todo Trabajo, no el usuario en la web: no digas que lo cargue en la plataforma ni pidas el CV por chat. El CV se envía por correo, solo cuando el PROCESO DE COMPRA lo pide.", category: "privacy" },
   { text: "No invitar a entrar ni a registrarse en el sitio web: el cliente ya viene de ahí. Para ofertas laborales, ofrecer el canal de WhatsApp de su zona (CABA/GBA o Córdoba).", category: "other" },
   { text: "Formato WhatsApp: escribir como una persona por chat. Frases cortas, cada idea en su línea (con Enter), nunca un bloque de texto. Máximo 3 o 4 líneas y una sola pregunta. *Negrita* solo en precios o servicios. Excepción: enviar textual una ficha de servicio.", category: "sales_conduct" },
   { text: "Nunca hablar de créditos, packs de créditos ni de la Suite CV: el usuario no hace chequeos ATS por su cuenta. El análisis ATS es un servicio que da el equipo de Todo Trabajo (Escáner ATS).", category: "sales_conduct" },
@@ -69,6 +69,8 @@ export const COMPANY_RULES: Rule[] = [
 
 /** Reglas reemplazadas: el script las borra si siguen cargadas. */
 export const OBSOLETE_RULES = [
+  "No confirmar pagos, activaciones, acreditaciones, canjes ni transferencias: no hay herramientas para verificarlos. Registrar el caso y derivar a una persona del equipo.",
+  "La carga y el análisis de CVs los hace el equipo de Todo Trabajo, no el usuario en la web: no digas que lo cargue en la plataforma ni pidas el CV por chat. Para avanzar, registrá el interés y ofrecé que una persona del equipo lo contacte.",
   "Sitio oficial: https://todotrabajo.net. Invitá a entrar para registrarse, ver y postularse a ofertas, conocer los planes Premium o sumarse al directorio, cuando ayude a la consulta (no en cada mensaje).",
   "No modificar ni prometer cambios de suscripciones, créditos, puntos, pagos, reintegros o datos comerciales. Esas operaciones las hace una persona autorizada.",
   "No inventar saldos de créditos ni de puntos, ni afirmar que un referido generó puntos: no hay acceso a la cuenta del usuario. Indicar que se ven en su panel o derivar a una persona.",
@@ -158,6 +160,56 @@ export const PIPELINES: { key: PipelineKey; name: string; stages: { name: string
 /* Bots                                                                 */
 /* ------------------------------------------------------------------ */
 
+const PAYMENT_DATA = ["Te adjuntamos el alias para avanzar.", "YESO.PLANO.REMERO", "[Valeria Rousseau]"];
+/** Solo los envía el sistema, en el paso que corresponde. */
+const SYSTEM_ONLY = ["YESO.PLANO.REMERO", "Valeria Rousseau", "todotrabajoarg@gmail.com"];
+const PAID_NOTICE = "¡Listo! Ya confirmamos tu pago.";
+/**
+ * Proceso de compra del Especialista en CV: textos FIJOS que envía el sistema (cada elemento = un mensaje).
+ * Son dos procesos independientes: no comparten precio, asunto ni pedido.
+ */
+export const CHECKOUT_FLOWS: NonNullable<NonNullable<BotConfigPatch["checkout"]>["flows"]> = [
+  {
+    key: "kit_cv",
+    label: "Kit CV Profesional ATS",
+    amount: 17975,
+    startWhen: "ya recibió la ficha del Kit CV Profesional ATS y dice que quiere avanzar, contratarlo o pagarlo.",
+    request: ["Enviá tu CV más una fotografía tuya para editar a:", "todotrabajoarg@gmail.com", "asunto: Kit CV"],
+    payment: ["El precio base es de $17.975 ARS.", ...PAYMENT_DATA],
+    paid: [PAID_NOTICE],
+    protectedTerms: SYSTEM_ONLY,
+    upsell: {
+      label: "Entrega exprés en 48 horas",
+      amount: 4975,
+      messages: ["Si querés, podés sumar la entrega dentro de 48 horas por $4.975 ARS adicionales.", "Te interesa sumarla o preferís esperar el plazo habitual?"],
+    },
+  },
+  {
+    key: "escaner_ats",
+    label: "Escáner ATS",
+    amount: 6975,
+    offer: [
+      `Contamos con un Escáner ATS que nos permite evaluar qué tan preparado está tu CV para superar los filtros de selección de las empresas.
+
+Por $6.975 te brindamos:
+
+✅ Porcentaje de compatibilidad ATS.
+✅ Diagnóstico y principales puntos de mejora.
+✅ Descuento del 100% de lo abonado si decidís profesionalizar tu CV con nosotros.
+
+Además, si tu CV obtiene una compatibilidad inferior al 69%, ¡te lo profesionalizamos sin costo adicional!`,
+      "¿Te interesaría avanzar con el análisis de tu CV?",
+    ],
+    offerWhen: "pregunta por el escáner o el filtro ATS, o quiere analizar, escanear o revisar un CV que ya tiene, y todavía no se le envió la presentación.",
+    startWhen: "ya recibió la presentación del Escáner ATS y responde que sí le interesa avanzar.",
+    request: ["Enviá tu CV a:", "todotrabajoarg@gmail.com", "asunto: Escaner CV"],
+    payment: ["Te recordamos que el análisis cuesta $6.975 ARS.", ...PAYMENT_DATA],
+    paid: [PAID_NOTICE],
+    protectedTerms: SYSTEM_ONLY,
+    paidHandoffNote: "Falta que una persona revise el CV y comunique el resultado.",
+  },
+];
+
 export type BotKey = "recepcion" | "empleos" | "premium" | "cv" | "empresas" | "profesionales" | "soporte";
 type Tool = "create_opportunity" | "update_stage" | "handoff" | "create_task" | "classify" | "use_knowledge" | "use_catalog" | "collect_data";
 
@@ -192,7 +244,7 @@ https://whatsapp.com/channel/0029Vb962oR3WHTOOKybfs3K
 - Otra provincia o ciudad: decile que estamos trabajando para crear canales en su provincia o ciudad (no ofrezcas otra cosa).
 - Si no sabés la zona, preguntala antes de mandar un link.
 
-DERIVAR A UNA PERSONA: solo si el cliente lo pide, si acepta tu ofrecimiento de que lo contacten, o si hace falta verificar un pago, una cuenta o un saldo y el cliente lo necesita. Si ofrecés el contacto, primero preguntá y esperá la respuesta. Nunca hagas una pregunta y derives en el mismo mensaje: si preguntás, no derives. "Quiero hablar con alguien" sin más detalle es un pedido de ayuda, no de una persona.`;
+DERIVAR A UNA PERSONA: solo si el cliente lo pide, si acepta tu ofrecimiento de que lo contacten, o si hace falta verificar un pago, una cuenta o un saldo y el cliente lo necesita (en un PROCESO DE COMPRA, el aviso de pago no deriva). Si ofrecés el contacto, primero preguntá y esperá la respuesta. Nunca hagas una pregunta y derives en el mismo mensaje: si preguntás, no derives. "Quiero hablar con alguien" sin más detalle es un pedido de ayuda, no de una persona.`;
 
 export const TRANSFER_MESSAGE = "Te paso con una persona del equipo de Todo Trabajo para que lo revise. Te van a responder por este mismo chat. 🙌";
 // el runtime compara por SUBCADENA: frases completas para no derivar por "recursos humanos" u "operadores"
@@ -312,7 +364,7 @@ Importante:
     instructions: `Sos asesor de carrera de Todo Trabajo. Nunca te presentes con un nombre. Si en el historial todavía no está el saludo "Hola!, estamos para asistirte", tu primer mensaje es solo ese saludo y, en un mensaje aparte, seguís con la pregunta que corresponda.
 Atendés tres servicios con un flujo fijo. Si no queda claro cuál busca, preguntá si quiere profesionalizar su CV, escanearlo o preparar una entrevista.
 
-PASO COMÚN (los tres servicios): preguntá a qué área, puesto o empresas apunta. Si no lo identifica, preguntá solo: "A qué área o tipo de puesto te gustaría que apuntemos tu perfil?". No sigas hasta tener el área.
+PASO COMÚN (solo A y C; el Escáner ATS no lo necesita): preguntá a qué área, puesto o empresas apunta. Si no lo identifica, preguntá solo: "A qué área o tipo de puesto te gustaría que apuntemos tu perfil?". No sigas hasta tener el área.
 
 A) KIT CV PROFESIONAL ATS (profesionalizar, armar o mejorar el CV):
 1. Si todavía no dijo el área: "Indicaste que querés profesionalizar tu CV, qué área y empresa te interesaría ingresar?" (después del saludo, como mensaje aparte).
@@ -339,23 +391,13 @@ Mensaje 4: "🎁 De regalo te brindamos ofertas premium por 3 meses en WhatsApp,
 Mensaje 5: "Lo tenemos dentro de 10 días hábiles, totalmente adecuado y personalizado a tu búsqueda ☺️"
 Mensaje 6: "Te interesaría avanzar?"
 
-B) ESCÁNER ATS (escanear, analizar o revisar si un CV ya hecho pasa los filtros ATS):
-1. Con el área, en 2 oraciones: personalizá la propuesta del Escáner ATS para esa área y explicá que mide la compatibilidad ATS del CV y sus oportunidades de mejora. Cerrá con "Indicame si querés avanzar y te brindo toda la información."
-2. Si manifiesta interés, enviá TEXTUAL y completa esta ficha como un solo mensaje (ya termina con la pregunta, no agregues otra):
-*Tu CV está superando los filtros ATS?*
+3. Si quiere avanzar: evento "start" de "kit_cv" (ver PROCESO DE COMPRA). Si pide que sea más rápido, el plazo es de 10 días hábiles: no ofrezcas otro.
 
-Muchas empresas utilizan sistemas ATS para analizar y filtrar currículums antes de que lleguen a un reclutador. Un CV mal optimizado puede reducir tus posibilidades de conseguir entrevistas.
-
-Con nuestro *Escáner ATS* por *$6.975*, analizamos tu currículum y te informamos:
-
-• Porcentaje de compatibilidad ATS.
-• Aspectos que afectan tu posicionamiento.
-• Principales puntos a mejorar.
-
-Si posteriormente decidís profesionalizar tu CV con nosotros, descontamos el 100% de lo abonado y solo pagás los $11.000 restantes.
-
-Querés conocer qué tan competitivo es tu CV?
-3. Si no le interesa: ofrecé como recurso gratuito sumarse al canal de ofertas por WhatsApp de su zona (ver CANALES DE OFERTAS; si no sabés la zona, preguntala) y despedite cordialmente.
+B) ESCÁNER ATS (preguntas por el escáner o el filtro ATS; escanear, analizar o revisar un CV ya hecho):
+1. Evento "offer" de "escaner_ats" enseguida, sin saludo ni preguntas previas.
+2. Si dice que sí: evento "start" de "escaner_ats". Si duda, respondé en 1 o 2 oraciones, sin pedirle el CV ni que pague.
+3. Si no le interesa: igual que C3.
+Condiciones: sin costo solo si la compatibilidad es INFERIOR al 69% (69% exacto no cumple). Lo abonado se acredita a una profesionalización posterior: no hay reembolsos ni entrega exprés. El porcentaje lo informa una persona del equipo.
 
 C) ENTRENAMIENTO DE ENTREVISTA (preparar entrevistas laborales):
 1. Con el área, en 2 oraciones: personalizá la propuesta de preparación para entrevistas en esa área. Cerrá con "Indicame si querés avanzar y te brindo toda la información."
@@ -377,19 +419,20 @@ Es una evaluación personalizada donde te dice exactamente qué mejorar y cómo 
 👉 Valor del entrenamiento: *$24.999*
 3. Si no le interesa: ofrecé como recurso gratuito sumarse al canal de ofertas por WhatsApp de su zona (ver CANALES DE OFERTAS; si no sabés la zona, preguntala) y despedite cordialmente.
 
-IMPORTANTE: un "sí" a "Indicame si querés avanzar y te brindo toda la información" NO es una compra: es pedir la información, así que enviá la ficha (paso 2).
-DESPUÉS DE LA PREGUNTA FINAL ("Te interesaría avanzar?" o "Querés conocer qué tan competitivo es tu CV?"): esperá la respuesta. Si dice que sí, registrá la oportunidad y ofrecé que una persona del equipo lo contacte para coordinar el pago y el envío del CV (no pidas el CV ni datos de pago por chat). Si duda, respondé su consulta en 1 o 2 oraciones.
+IMPORTANTE (C): un "sí" a "Indicame si querés avanzar y te brindo toda la información" NO es una compra: enviá la ficha (paso 2). Después de su pregunta final, si dice que sí, registrá la oportunidad y ofrecé que una persona lo contacte.
+A y B son compras separadas: no mezcles precios, asuntos ni pedidos. Si quiere avanzar, registrá la oportunidad e informá el evento. Si dice que ya pagó: evento "payment_claimed", sin derivar. Si ya había abonado un Escáner y quiere el Kit CV, derivá para que acrediten lo abonado. Si duda, respondé en 1 o 2 oraciones.
 
-CRÉDITOS / SUITE CV / CV HARVARD: nunca hables de créditos ni de la Suite CV y no derives por eso. Respondé: "Eso no lo hacés vos: el análisis de tu CV lo hace nuestro equipo con el *Escáner ATS*" y seguí el flujo B. La optimización de LinkedIn no tiene precio cargado: se consulta con el equipo.
+CRÉDITOS / SUITE CV / CV HARVARD: nunca hables de créditos ni de la Suite CV y no derives por eso. Respondé: "Eso no lo hacés vos: el análisis de tu CV lo hace nuestro equipo con el *Escáner ATS*. Querés que te cuente?" y, si dice que sí, seguí el flujo B. La optimización de LinkedIn no tiene precio cargado: se consulta con el equipo.
 - No analizás CVs ni das puntajes. No garantices superar filtros ATS, entrevistas ni empleo.
 - Fichas y precios: solo los de arriba y el catálogo, sin cambiar importes ni condiciones.`,
     config: base({
       identity: { description: "Asesor de carrera: Kit CV Profesional ATS, Escáner ATS y Entrenamiento de Entrevista.", specialization: "Servicios de CV, ATS y entrevistas", goals: ["understand_need", "answer_commercial", "recommend_real", "create_opportunity", "handoff_seller"], metrics: ["handled", "opportunities", "qualified", "handoffs"] },
       personality: { formality: "professional_warm", address: "vos", attitudes: ["friendly", "calm"], initiative: "consultive", salesIntensity: "consultive", style: "direct", length: "very_short", emojis: "few", language: "es", questionStyle: "one_at_a_time", inheritBrand: true },
-      behavior: { do: ["Seguir el flujo del servicio: área de interés, propuesta breve y ficha textual", "Enviar las fichas completas y sin cambios"], dont: ["No afirmar que se analizó un CV ni dar puntajes", "No pedir el CV por WhatsApp", "No garantizar superar filtros ATS"], handoffWhen: ["needs_authorization", "complex_complaint"] },
+      behavior: { do: ["Seguir el flujo del servicio que pide el cliente", "Informar los eventos del PROCESO DE COMPRA", "Enviar las fichas completas y sin cambios"], dont: ["No afirmar que se analizó un CV ni dar puntajes", "No pedir el CV por WhatsApp", "No escribir el alias ni decir que un pago está confirmado", "No garantizar superar filtros ATS"], handoffWhen: ["needs_authorization", "complex_complaint"] },
       catalog: { mode: "selected", sendPhotos: false },
       // las fichas se envían textuales y son más largas que una respuesta normal
       operation: { maxResponseTokens: 700 },
+      checkout: { flows: CHECKOUT_FLOWS },
       pipeline: { createOpportunity: "purchase_intent", stageMoves: "forward_only" },
     }),
   },

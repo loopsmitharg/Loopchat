@@ -1,3 +1,5 @@
+import type { CheckoutState } from "@/lib/checkout";
+
 export type ConvListItem = {
   id: string;
   status: "open" | "pending" | "resolved" | "snoozed";
@@ -35,7 +37,7 @@ export type ThreadMessage = {
 };
 
 export type ConvDetail = {
-  conversation: ConvListItem & { version: number; chatwootConversationId: number; contactId: string; assigneeName: string | null };
+  conversation: ConvListItem & { version: number; chatwootConversationId: number; contactId: string; assigneeName: string | null; checkout: CheckoutState | null };
   contact: { id: string; name: string; phoneE164: string | null; email: string | null; tags: string[] } | null;
   thread: ThreadMessage[];
   remoteError: string | null;

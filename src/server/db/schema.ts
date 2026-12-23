@@ -1,3 +1,4 @@
+import type { CheckoutState } from "@/lib/checkout";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -404,6 +405,8 @@ export const conversations = pgTable(
     activeBotId: uuid("active_bot_id"),
     // último mensaje del cliente que llegó mientras el bot procesaba otro: se procesa al terminar (no se pierde)
     pendingBotMessage: jsonb("pending_bot_message").$type<PendingBotMessage | null>(),
+    // proceso de compra por chat (columna propia: la actualizan el bot y la persona que confirma el pago)
+    checkout: jsonb("checkout").$type<CheckoutState | null>(),
     version: integer("version").notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -456,7 +459,7 @@ export const conversationActivity = pgTable(
     conversationId: uuid("conversation_id")
       .notNull()
       .references(() => conversations.id, { onDelete: "cascade" }),
-    kind: text("kind").notNull(), // assigned | unassigned | handoff | bot_resumed | bot_paused | status_changed | bot_transfer
+    kind: text("kind").notNull(), // assigned | unassigned | handoff | bot_resumed | bot_paused | status_changed | bot_transfer | payment_confirmed
     actorKind: text("actor_kind", { enum: ["user", "bot", "system"] }).notNull(),
     actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "set null" }),
     reason: text("reason"),
