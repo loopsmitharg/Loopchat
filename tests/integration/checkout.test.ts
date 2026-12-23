@@ -10,7 +10,8 @@ import { createAiConnection } from "@/server/services/ai-connections";
 import { createBot, publishBot, setBotStatus } from "@/server/services/bots";
 import { createProduct, setBotProducts } from "@/server/services/products";
 import { confirmCheckoutPayment } from "@/server/services/checkout";
-import { setAttentionMode } from "@/server/services/conversations";
+import { setAttentionMode, setConversationStatus } from "@/server/services/conversations";
+import { CLAIMED_REPLY } from "@/lib/checkout";
 import type { Ctx } from "@/server/authz/context";
 import { BOTS, CHECKOUT_FLOWS, HANDOFF_KEYWORDS, PRODUCTS, TRANSFER_MESSAGE, WHATSAPP_STYLE } from "../../scripts/lib/todo-trabajo-data";
 import { twoTenants } from "../helpers/factory";
@@ -68,7 +69,14 @@ async function chat() {
     /** Mensaje del cliente + lo que "decide" la IA → mensajes que salen por WhatsApp. */
     async say(content: string, ...answers: Record<string, unknown>[]) {
       ai.push(...answers.map((a) => decision(a)));
-      cw = (await simIncoming(accountId, { phone, content })).conversationId;
+      const id = (await simIncoming(accountId, { phone, content })).conversationId;
+      if (id !== cw) seen = 0;
+      cw = id;
+      await settle();
+      return fresh();
+    },
+    async sendAttachment() {
+      await simIncoming(accountId, { phone, content: "", attachment: true });
       await settle();
       return fresh();
     },
@@ -82,59 +90,98 @@ async function chat() {
 }
 const ev = (event: string, flow?: string, extra: Record<string, unknown> = {}) => ({ reply: null, checkout: { event, flow }, ...extra });
 
+const PAID = "¡Listo! Ya confirmamos tu pago.";
+const handoffs = (all: { title: string; description: string | null }[]) => all.filter((t) => t.title.startsWith("Atender")).map((t) => t.description);
+
 describe("Profesionalizar CV", () => {
-  for (const accept of [true, false]) {
-    it(`flujo completo; el cliente ${accept ? "acepta" : "rechaza"} las 48 h y se deriva`, async () => {
+  for (const claims of [false, true]) {
+    it(claims ? "'ya pagué': deriva como pendiente; la persona confirma y el bot no vuelve a escribir" : "pago confirmado por una persona: avisa y deriva de inmediato, sin ofrecer 48 h", async () => {
       const c = await chat();
       expect(await c.say("Quiero avanzar con el Kit CV", ev("start", "kit_cv"))).toEqual(["Enviá tu CV más una fotografía tuya para editar a:", "todotrabajoarg@gmail.com", "asunto: Kit CV"]);
-      // todavía no envió el correo: sin datos de pago
       expect(await c.say("dale, a la tarde lo mando", { reply: "Dale, avisame cuando lo envíes" })).toEqual(["Dale, avisame cuando lo envíes"]);
       expect(await c.say("listo, ya lo envié", ev("email_sent"))).toEqual(["El precio base es de $17.975 ARS.", "Te adjuntamos el alias para avanzar.", ALIAS, "[Valeria Rousseau]"]);
-      // mensaje repetido: no reenvía el alias
       expect((await c.say("listo, ya lo envié", ev("email_sent"))).join("\n")).not.toContain(ALIAS);
-      // "ya pagué" no confirma ni deriva, aunque la IA pida una persona; avisa al equipo una sola vez
-      const claimed = await c.say("ya pagué", ev("payment_claimed", undefined, { handoff: true, handoff_reason: "verificar pago" }));
-      expect(claimed.join("\n")).toMatch(/validar el pago/);
-      expect((await c.say("ya pagué", ev("payment_claimed"))).join("\n")).not.toMatch(/48|4\.975/);
-      expect(await c.conv()).toMatchObject({ attentionMode: "bot", checkout: { step: "awaiting_payment", claimed: true, paid: [] } });
-      expect((await c.tasks()).map((t) => t.title)).toEqual(["Validar pago: Kit CV Profesional ATS ($17.975)"]);
+      // pago pendiente: todavía no deriva
+      expect((await c.conv()).attentionMode).toBe("bot");
 
-      const { r, out } = await c.confirm();
-      expect(r.next).toBe("bot");
-      expect(out).toEqual(["¡Listo! Ya confirmamos tu pago.", ...kit.upsell!.messages!]);
+      if (claims) {
+        expect(await c.say("ya pagué", ev("payment_claimed"))).toEqual([CLAIMED_REPLY, TRANSFER_MESSAGE]);
+        expect(await c.conv()).toMatchObject({ attentionMode: "requested", checkout: { step: "awaiting_payment", claimed: true, paid: [] } });
+        const { r, out } = await c.confirm();
+        expect(r).toEqual({ next: "human", note: kit.paidHandoffNote });
+        expect(out).toEqual([]);
+      } else {
+        const { r, out } = await c.confirm();
+        expect(r.next).toBe("bot");
+        expect(out).toEqual([PAID, TRANSFER_MESSAGE]);
+      }
+      expect(await c.conv()).toMatchObject({ attentionMode: "requested", checkout: { step: "done", claimed: false, paid: ["kit_cv"] } });
       await expect(c.confirm()).rejects.toThrow(/pago pendiente/);
-
-      expect(await c.say(accept ? "sí, sumala" : "no, prefiero esperar", ev(accept ? "upsell_accepted" : "upsell_declined"))).toEqual([TRANSFER_MESSAGE]);
-      expect((await c.conv()).attentionMode).toBe("requested");
-      const handoff = (await c.tasks()).filter((t) => t.title.startsWith("Atender"));
-      expect(handoff).toHaveLength(1);
-      expect(handoff[0].description).toMatch(/pago base de \$17\.975 CONFIRMADO/);
-      expect(handoff[0].description).toMatch(accept ? /ACEPTADO por el cliente\. Falta gestionar el cobro/ : /NO, prefiere esperar/);
+      expect(handoffs(await c.tasks())).toEqual([expect.stringMatching(claims ? /Kit CV.*\$17\.975 PENDIENTE, sin verificar/ : /Kit CV.*\$17\.975 CONFIRMADO.*48 h por \$4\.975/)]);
       // derivada: el bot no responde encima ni deriva otra vez
       const calls = ai.calls.length;
-      expect(await c.say("hola? siguen ahí?")).toEqual([]);
+      expect(await c.say("ya pagué, hola?")).toEqual([]);
       expect(ai.calls.length).toBe(calls);
-      expect((await c.tasks()).filter((t) => t.title.startsWith("Atender"))).toHaveLength(1);
+      expect(handoffs(await c.tasks())).toHaveLength(1);
       expect(JSON.stringify(ai.calls)).not.toMatch(/\balex\b/i);
     });
   }
+
+  it("un comprobante (adjunto sin texto) se deriva como pendiente aunque la IA no lo interprete", async () => {
+    const c = await chat();
+    await c.say("quiero avanzar con el kit", ev("start", "kit_cv"));
+    await c.say("ya lo envié", ev("email_sent"));
+    ai.push(decision({ reply: "No puedo ver archivos por acá, me lo escribís?" }));
+    expect(await c.sendAttachment()).toEqual([CLAIMED_REPLY, TRANSFER_MESSAGE]);
+    expect(await c.conv()).toMatchObject({ attentionMode: "requested", checkout: { claimed: true, paid: [] } });
+  });
 });
 
 describe("Escáner ATS", () => {
-  it("oferta en dos mensajes, pide solo el CV, cobra después del correo y deriva solo con el pago confirmado", async () => {
+  /** Hasta el pago confirmado. */
+  async function paidScan() {
     const c = await chat();
     const offer = await c.say("Mi CV pasa el filtro ATS?", ev("offer", "escaner_ats"));
     expect(offer).toEqual(ats.offer);
-    expect(offer).toHaveLength(2);
     expect((await c.say("mmm no sé, lo pienso", { reply: "Dale, cualquier duda decime" })).join("\n")).not.toMatch(/YESO|gmail/);
     expect(await c.say("sí, me interesa", ev("start", "escaner_ats"))).toEqual(["Enviá tu CV a:", "todotrabajoarg@gmail.com", "asunto: Escaner CV"]);
     expect(await c.say("enviado", ev("email_sent"))).toEqual(["Te recordamos que el análisis cuesta $6.975 ARS.", "Te adjuntamos el alias para avanzar.", ALIAS, "[Valeria Rousseau]"]);
-    await c.say("ya transferí", ev("payment_claimed", undefined, { handoff: true }));
     expect((await c.conv()).attentionMode).toBe("bot");
-    const { out } = await c.confirm();
-    expect(out).toEqual(["¡Listo! Ya confirmamos tu pago.", TRANSFER_MESSAGE]);
+    expect((await c.confirm()).out).toEqual([PAID, TRANSFER_MESSAGE]);
     expect(await c.conv()).toMatchObject({ attentionMode: "requested", checkout: { step: "done", paid: ["escaner_ats"] } });
-    expect((await c.tasks()).filter((t) => t.title.startsWith("Atender")).map((t) => t.description)).toEqual([expect.stringMatching(/Escáner ATS: pago de \$6\.975 CONFIRMADO/)]);
+    expect(handoffs(await c.tasks())).toEqual([expect.stringMatching(/Escáner ATS: pago de \$6\.975 CONFIRMADO.*comunicarle el resultado/)]);
+    return c;
+  }
+
+  for (const where of ["misma conversación, bot reanudado", "conversación nueva tras resolver"]) {
+    it(`pago → Kit (${where}): explica el crédito, no cobra y deriva con el contexto`, async () => {
+      const c = await paidScan();
+      const first = await c.conv();
+      if (where.startsWith("misma")) await setAttentionMode(c.ctx, first.id, { mode: "bot" });
+      else await setConversationStatus(c.ctx, first.id, "resolved");
+      const n = ai.calls.length;
+      // aunque la IA informe un inicio de compra común, el servidor aplica el crédito
+      const out = await c.say("quiero profesionalizar el CV", ev("start", "kit_cv"));
+      expect(JSON.stringify(ai.calls.slice(n))).toContain("tiene registrado el pago de Escáner ATS");
+      expect(out).toEqual([...kit.credit!.messages!, TRANSFER_MESSAGE]);
+      expect(out.join()).toMatch(/\$11\.000/);
+      expect(out.join()).not.toMatch(/YESO|gmail/);
+      const conv = await c.conv();
+      if (!where.startsWith("misma")) expect(conv.id).not.toBe(first.id);
+      expect(conv).toMatchObject({ attentionMode: "requested", checkout: { credit: { from: "Escáner ATS", to: "Kit CV Profesional ATS", balance: 11000 } } });
+      const h = handoffs(await c.tasks());
+      expect(h).toHaveLength(2);
+      expect(h.some((d) => /Pasa de Escáner ATS a Kit CV.*\$6\.975 CONFIRMADO.*crédito no se haya usado/.test(d ?? ""))).toBe(true);
+      expect(await c.say("hola?")).toEqual([]);
+    });
+  }
+
+  it("dice que ya pagó el Escáner y no hay registro: explica el crédito y deriva como pendiente", async () => {
+    const c = await chat();
+    expect(await c.say("ya pagué el escáner y ahora quiero el kit", ev("credit_request", "kit_cv"))).toEqual([...kit.credit!.messages!, TRANSFER_MESSAGE]);
+    expect(await c.conv()).toMatchObject({ attentionMode: "requested", checkout: { flow: "escaner_ats", step: "awaiting_payment", claimed: true, paid: [] } });
+    expect(handoffs(await c.tasks())).toEqual([expect.stringMatching(/\$6\.975 PENDIENTE, sin verificar/)]);
+    expect((await c.confirm()).r.note).toMatch(/revisá el crédito/);
   });
 });
 
@@ -187,7 +234,7 @@ describe("guardas", () => {
     await expect(confirmCheckoutPayment({ ...c.ctx, actor: { kind: "user", userId: "x", name: "x", role: "viewer" } }, conv.id)).rejects.toThrow();
     await setAttentionMode(c.ctx, conv.id, { mode: "human" });
     const { r, out } = await c.confirm();
-    expect(r).toEqual({ next: "human", pendingUpsell: "Entrega exprés en 48 horas ($4.975)" });
+    expect(r.next).toBe("human");
     expect(out).toEqual([]);
   });
 
@@ -199,6 +246,6 @@ describe("guardas", () => {
     const { out } = await c.confirm();
     expect(out).toEqual([]);
     expect((await c.conv()).attentionMode).toBe("requested");
-    expect((await c.tasks()).find((t) => t.title.startsWith("Atender"))?.description).toMatch(/No se pudo ofrecer Entrega exprés/);
+    expect((await c.tasks()).find((t) => t.title.startsWith("Atender"))?.description).toMatch(/CONFIRMADO.*No se le pudo avisar por chat/);
   });
 });

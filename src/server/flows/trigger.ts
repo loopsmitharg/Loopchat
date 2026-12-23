@@ -6,6 +6,7 @@ import { botOfNode, loadTeamVersion, pinConversationToTeam, selectTeamForConvers
 import { enqueue } from "../jobs/queue";
 import { log } from "../log";
 import { getPlanState, isOperational } from "../services/usage";
+import { ATTACHMENT_ONLY } from "@/lib/message-split";
 import { matchesAnyKeyword } from "./interpreter";
 import { checkInsult, handoffWithPolicy, type HandoffCode } from "./policy";
 import { settingsFromVersion } from "./settings";
@@ -145,7 +146,7 @@ export async function triggerBotForIncoming(input: IncomingInput): Promise<{ sta
   if (!isOperational(plan)) return { started: false, reason: "inactive" };
   const conv = await db.query.conversations.findFirst({ where: and(eq(conversations.id, input.conversationId), eq(conversations.tenantId, input.tenantId)) });
   if (!conv || conv.attentionMode !== "bot") return { started: false, reason: "not_bot" };
-  const message = input.text || (input.hasAttachments ? "(el cliente envió un adjunto)" : "");
+  const message = input.text || (input.hasAttachments ? ATTACHMENT_ONLY : "");
   const pending: PendingBotMessage = { chatwootMessageId: input.chatwootMessageId, text: input.text, hasAttachments: Boolean(input.hasAttachments), at: new Date().toISOString() };
 
   const waiting = await db.query.flowRuns.findFirst({ where: and(eq(flowRuns.tenantId, input.tenantId), eq(flowRuns.conversationId, conv.id), eq(flowRuns.status, "waiting")) });

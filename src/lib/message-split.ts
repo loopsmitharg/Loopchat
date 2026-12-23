@@ -24,3 +24,6 @@ export function typingDelayMs(text: string): number {
 export function outgoingParts(text: string, config: { personality: { splitMessages: boolean }; checkout: { flows: unknown[] } }): string[] {
   return config.personality.splitMessages || config.checkout.flows.length ? splitIntoMessages(text) : [text];
 }
+
+/** Texto que recibe el bot cuando el cliente manda un adjunto sin escribir nada. */
+export const ATTACHMENT_ONLY = "(el cliente envió un adjunto)";

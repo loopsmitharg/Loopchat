@@ -1,16 +1,17 @@
 import "server-only";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import type { AiTool, FlowNode } from "@/lib/flow/types";
 import { db, type Tx } from "../db";
 import { contacts, conversations, opportunities, pipelines, stages, type ConversationBotState, type LeadData } from "../db/schema";
 import { pipelineScope } from "./pipeline-scope";
 import { INSTRUCTIONS_VERSION, type PolicyInput } from "@/lib/instructions/build";
 import { liveMandatoryRules, tenantHoursSummary } from "../services/ai-profile";
+import { ATTACHMENT_ONLY } from "@/lib/message-split";
 import type { Ctx } from "../authz/context";
 import { searchKnowledge } from "../services/knowledge";
 import { getCatalogItems, searchCatalog, type CatalogItem } from "../services/products";
 import { checkCommercialClaims } from "@/lib/commercial-guard";
-import { applyCheckoutEvent, checkoutPrompt, mentionsProtected, waitingReply, type CheckoutEffect, type CheckoutEvent, type CheckoutState } from "@/lib/checkout";
+import { applyCheckoutEvent, checkoutPrompt, mentionsProtected, waitingReply, type CheckoutEffect, type CheckoutEvent, type CheckoutState, type PriorPayments } from "@/lib/checkout";
 import { activeLeadFields, applyCollectedLeadData } from "../services/lead-fields";
 import { createOpportunity, updateOpportunity } from "../services/opportunities";
 import { createTask } from "../services/tasks";
@@ -199,6 +200,7 @@ export async function runAiTurn(env: TurnEnv): Promise<{ result: AiNodeResult; l
   const flows = cfg.checkout.flows;
   let checkout: CheckoutState | null = null;
   if (flows.length) checkout = env.dryRun ? (env.simState?.checkout ?? null) : await loadCheckout(tenantId, env.conversationId);
+  const prior = flows.length ? await priorPayments(env) : { paid: [], claimed: [] };
   const built = buildPrompt({
     botInstructions: settings.instructions,
     nodeInstructions: env.node.data.instructions,
@@ -220,7 +222,7 @@ export async function runAiTurn(env: TurnEnv): Promise<{ result: AiNodeResult; l
     opportunityPolicy: cfg.pipeline.createOpportunity === "any_inquiry" ? "any_inquiry" : "purchase_intent",
     quoteEnabled: Boolean(quoteStage),
     transferNote: env.transferNote ?? null,
-    checkout: flows.length ? checkoutPrompt(flows, checkout) : null,
+    checkout: flows.length ? checkoutPrompt(flows, checkout, prior) : null,
   });
   const system = built.system;
   log.instructions = { version: INSTRUCTIONS_VERSION, hash: built.hash };
@@ -246,8 +248,10 @@ export async function runAiTurn(env: TurnEnv): Promise<{ result: AiNodeResult; l
   const decision = decision0;
   // proceso de compra: el servidor valida el evento contra el paso y envía textos fijos en lugar de los de la IA
   let checkoutEffect: CheckoutEffect | null = null;
+  // un adjunto sin texto después de los datos de pago se toma como comprobante: pago avisado, sin verificar
+  if (checkout?.step === "awaiting_payment" && env.message === ATTACHMENT_ONLY) decision.checkout = { event: "payment_claimed", flow: checkout.flow };
   if (decision.checkout) {
-    const r = await advanceCheckout(env, flows, checkout, decision.checkout);
+    const r = await advanceCheckout(env, flows, checkout, prior, decision.checkout);
     checkout = r.state;
     checkoutEffect = r.effect;
     if (r.effect) {
@@ -282,7 +286,6 @@ export async function runAiTurn(env: TurnEnv): Promise<{ result: AiNodeResult; l
       settings.company ? JSON.stringify(settings.company.profile) : "",
       ...(settings.company?.rules.map((r) => r.text) ?? []),
       ...mandatoryRules.map((r) => r.text),
-      ...(checkout?.step === "awaiting_upsell" ? (flows.find((f) => f.key === checkout!.flow)?.upsell?.messages ?? []) : []),
     ].join("\n");
     const check = checkCommercialClaims(decision.reply, { prices: (catalog?.products ?? []).map((p) => p.price).filter((p): p is number => p !== null), stocks: (catalog?.products ?? []).map((p) => p.stock), authorizedText });
     if (!check.ok) {
@@ -339,16 +342,6 @@ export async function runAiTurn(env: TurnEnv): Promise<{ result: AiNodeResult; l
       }
       log.tools.push(stage ? "update_stage" : "create_opportunity");
     }
-  }
-
-  // el cliente avisó que pagó: tarea para que una persona lo valide (el bot no lo da por confirmado)
-  if (checkoutEffect?.verifyTask && checkout) {
-    const title = `Validar pago: ${checkout.label} ($${checkout.amount.toLocaleString("es-AR")})`;
-    if (!env.dryRun && env.contactId) {
-      const contactId = env.contactId;
-      await withBotAuthority(env.authority, (tx) => createTask(env.ctx, { title, description: "El cliente avisó que pagó. Verificá la acreditación y tocá \"Confirmar pago recibido\" en la ficha de la conversación: el bot continúa recién ahí.", dueAt: new Date(Date.now() + 3600_000), contactId }, { tx, idempotencyKey: env.actionKey ? `${env.actionKey}:checkout` : null }));
-    }
-    did(mode, `${env.dryRun ? "Crearía" : "Creó"} tarea "${title}"`);
   }
 
   // tarea con responsable y vencimiento según reglas del bot
@@ -424,11 +417,23 @@ async function loadCheckout(tenantId: string, conversationId: string | null): Pr
   return conv?.checkout ?? null;
 }
 
+/** Pagos del mismo contacto en sus otras conversaciones (el Escáner pudo pagarse en una ya resuelta). */
+async function priorPayments(env: TurnEnv): Promise<PriorPayments> {
+  const prior: PriorPayments = { paid: [], claimed: [] };
+  if (env.dryRun || !env.contactId || !env.conversationId) return prior;
+  const rows = await db.select({ checkout: conversations.checkout }).from(conversations).where(and(eq(conversations.tenantId, env.tenantId), eq(conversations.contactId, env.contactId), ne(conversations.id, env.conversationId), isNotNull(conversations.checkout)));
+  for (const { checkout: c } of rows) {
+    prior.paid.push(...(c?.paid ?? []));
+    if (c?.claimed && c.flow) prior.claimed.push(c.flow);
+  }
+  return prior;
+}
+
 /** Aplica el evento sobre el estado VIGENTE (relee con bloqueo: una persona pudo confirmar el pago mientras la IA respondía). */
-async function advanceCheckout(env: TurnEnv, flows: BotSettings["config"]["checkout"]["flows"], seen: CheckoutState | null, ev: CheckoutEvent) {
+async function advanceCheckout(env: TurnEnv, flows: BotSettings["config"]["checkout"]["flows"], seen: CheckoutState | null, prior: PriorPayments, ev: CheckoutEvent) {
   const key = env.actionKey ?? null;
   if (env.dryRun || !env.conversationId) {
-    const r = applyCheckoutEvent(flows, seen, ev, key);
+    const r = applyCheckoutEvent(flows, seen, ev, key, prior);
     if (env.simState) env.simState.checkout = r.state;
     return r;
   }
@@ -436,7 +441,7 @@ async function advanceCheckout(env: TurnEnv, flows: BotSettings["config"]["check
   const owner = { botId: env.authority?.botId ?? null, versionId: env.versionId ?? null };
   return withBotAuthority(env.authority, async (tx) => {
     const cur = (await tx.query.conversations.findFirst({ columns: { checkout: true }, where: and(eq(conversations.id, convId), eq(conversations.tenantId, env.tenantId)) }))?.checkout ?? null;
-    const r = applyCheckoutEvent(flows, cur, ev, key);
+    const r = applyCheckoutEvent(flows, cur, ev, key, prior);
     if (!r.effect) return r;
     const state = { ...r.state, ...owner };
     await tx.update(conversations).set({ checkout: state }).where(and(eq(conversations.id, convId), eq(conversations.tenantId, env.tenantId)));

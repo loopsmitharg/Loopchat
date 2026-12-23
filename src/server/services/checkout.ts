@@ -28,10 +28,10 @@ async function flowOf(tenantId: string, st: CheckoutState) {
 
 /**
  * Confirmación MANUAL del pago base: la única vía para darlo por confirmado (no hay integración con el
- * medio de cobro). Si el bot sigue a cargo, continúa solo (adicional o derivación); si la conversación ya
- * está en manos de una persona, solo queda registrado.
+ * medio de cobro). Si el bot sigue a cargo, avisa y deriva; si la conversación ya está en manos de una
+ * persona, solo queda registrado.
  */
-export async function confirmCheckoutPayment(ctx: Ctx, conversationId: string): Promise<{ next: "bot" | "human"; pendingUpsell: string | null }> {
+export async function confirmCheckoutPayment(ctx: Ctx, conversationId: string): Promise<{ next: "bot" | "human"; note: string }> {
   assertCan(ctx, "conversation:reply");
   if (ctx.actor.kind !== "user") throw forbidden("Solo una persona del equipo puede confirmar un pago.");
   const { role, userId } = ctx.actor;
@@ -45,25 +45,23 @@ export async function confirmCheckoutPayment(ctx: Ctx, conversationId: string): 
     const r = found && confirmPayment(found.flow, conv.checkout!);
     if (!found || !r) throw badRequest("Esta conversación no tiene un pago pendiente de confirmar.");
     const botInCharge = conv.attentionMode === "bot";
-    const state: CheckoutState = botInCharge ? r.state : { ...r.state, step: "done" };
-    await tx.update(conversations).set({ checkout: state, version: conv.version + 1, updatedAt: new Date() }).where(eq(conversations.id, conv.id));
+    await tx.update(conversations).set({ checkout: r.state, version: conv.version + 1, updatedAt: new Date() }).where(eq(conversations.id, conv.id));
     const [act] = await tx
       .insert(conversationActivity)
       .values({ tenantId: ctx.tenantId, conversationId: conv.id, kind: "payment_confirmed", actorKind: "user", actorUserId: actorUserId(ctx), reason: `${found.flow.label}: pago de ${ars(found.flow.amount)}`, data: { flow: found.flow.key, amount: found.flow.amount } })
       .returning({ id: conversationActivity.id });
     if (botInCharge) await enqueue("checkout.paid", { conversationId: conv.id, confirmationId: act.id, messages: r.messages, handoff: r.handoff }, { tenantId: ctx.tenantId, dedupKey: `checkout:${act.id}`, maxAttempts: 3 }, tx);
-    const u = found.flow.upsell;
-    return { next: botInCharge ? "bot" : "human", pendingUpsell: !botInCharge && u ? `${u.label} (${ars(u.amount)})` : null };
+    return { next: botInCharge ? "bot" : "human", note: r.state.credit ? `Pasa a ${r.state.credit.to}: revisá el crédito.` : found.flow.paidHandoffNote };
   });
 }
 
-/** Después de la confirmación: envía los textos fijos y, si el flujo no tiene adicional, deriva. Idempotente. */
-export async function continueAfterPayment(tenantId: string, job: { conversationId: string; confirmationId: string; messages: string[]; handoff: string | null }, lastAttempt: boolean) {
+/** Después de la confirmación: envía el aviso fijo y deriva. Idempotente. */
+export async function continueAfterPayment(tenantId: string, job: { conversationId: string; confirmationId: string; messages: string[]; handoff: string }, lastAttempt: boolean) {
   const conv = await db.query.conversations.findFirst({ where: and(eq(conversations.id, job.conversationId), eq(conversations.tenantId, tenantId)) });
   if (!conv?.checkout || conv.attentionMode !== "bot") return;
   const found = await flowOf(tenantId, conv.checkout);
   if (!found) return;
-  const { bot, config, flow } = found;
+  const { bot, config } = found;
   const ctx: Ctx = { tenantId, actor: { kind: "bot", botId: bot.id } };
   let failure: string | null = null;
   try {
@@ -82,9 +80,6 @@ export async function continueAfterPayment(tenantId: string, job: { conversation
     failure = (e as Error).message;
     log.warn("checkout.paid_messages_failed", { tenantId, conversationId: conv.id, err: failure });
   }
-  if (!failure && !job.handoff) return; // queda esperando la respuesta sobre el adicional
-  const u = flow.upsell;
-  const reason = job.handoff ?? `${flow.label}: pago base de ${ars(flow.amount)} CONFIRMADO. No se pudo ofrecer ${u?.label ?? "el adicional"}${u ? ` (${ars(u.amount)})` : ""} por chat (${failure}): ofrecelo vos.`;
+  const reason = failure ? `${job.handoff}. No se le pudo avisar por chat (${failure})` : job.handoff;
   await handoffWithPolicy({ tenantId, conversationId: conv.id, botId: bot.id, reason, code: "checkout", config, sendTransfer: !failure, transferKey: `checkout:${job.confirmationId}:transfer` });
-  await db.update(conversations).set({ checkout: sql`jsonb_set(${conversations.checkout}, '{step}', '"done"')` }).where(eq(conversations.id, conv.id));
 }

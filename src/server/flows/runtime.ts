@@ -12,7 +12,7 @@ import { enqueue } from "../jobs/queue";
 import { log } from "../log";
 import { loadProviderForTenant } from "../services/ai-connections";
 import { retryOutbound, sendOutbound } from "../services/outbound";
-import { outgoingParts, typingDelayMs } from "@/lib/message-split";
+import { ATTACHMENT_ONLY, outgoingParts, typingDelayMs } from "@/lib/message-split";
 import { completeAiCall, getPlanState, isOperational, reserveAiCall } from "../services/usage";
 import { AiOutputInvalid, applyOpportunity, BotAuthorityLost, runAiTurn, type BotAuthority, type TurnLog } from "./ai-turn";
 import { claimPending, drainPendingMessage } from "./trigger";
@@ -386,7 +386,7 @@ async function executeRunJobInner(job: RunJob, attempt: number, maxAttempts: num
     // mensajes que llegaron durante la espera: se responde a todos juntos tomando el último como disparador
     const p = await claimPending(run.conversationId);
     if (p) {
-      job = { ...job, message: p.text || (p.hasAttachments ? "(el cliente envió un adjunto)" : "") };
+      job = { ...job, message: p.text || (p.hasAttachments ? ATTACHMENT_ONLY : "") };
       run = { ...run, context: { ...(run.context as Record<string, unknown>), lastMessage: job.message } };
     }
   }

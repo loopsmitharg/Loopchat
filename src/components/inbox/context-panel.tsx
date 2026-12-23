@@ -195,7 +195,6 @@ export function ContextPanel({ detail, stages, canWriteOpp, onChanged }: { detai
 const STEP_LABEL: Record<NonNullable<CheckoutState["step"]>, string> = {
   awaiting_email: "Esperando que el cliente envíe el correo",
   awaiting_payment: "Pago pendiente de validar",
-  awaiting_upsell: "Pago confirmado · adicional ofrecido",
   done: "Pago confirmado",
 };
 
@@ -207,11 +206,11 @@ function CheckoutSection({ conversationId, checkout, onChanged }: { conversation
   const pending = checkout.step === "awaiting_payment";
 
   async function confirm() {
-    if (!window.confirm(`¿Verificaste que se acreditaron ${ars(checkout.amount)}? Al confirmar, el bot le avisa al cliente y continúa.`)) return;
+    if (!window.confirm(`¿Verificaste que se acreditaron ${ars(checkout.amount)}? Al confirmar, si el bot sigue a cargo, le avisa al cliente y te deriva la conversación.`)) return;
     setBusy(true);
     try {
-      const r = await api<{ next: "bot" | "human"; pendingUpsell: string | null }>(`/api/v1/conversations/${conversationId}/payment`, { body: {} });
-      toast.push("success", r.next === "bot" ? "Pago confirmado: el bot continúa con el cliente." : `Pago confirmado. La conversación está a tu cargo${r.pendingUpsell ? `: falta ofrecer ${r.pendingUpsell}` : ""}.`);
+      const r = await api<{ next: "bot" | "human"; note: string }>(`/api/v1/conversations/${conversationId}/payment`, { body: {} });
+      toast.push("success", r.next === "bot" ? "Pago confirmado: el bot le avisa al cliente y deriva la conversación." : `Pago confirmado. ${r.note}`.trim());
     } catch (e) {
       toast.push("error", (e as ApiError).message);
     } finally {
@@ -234,6 +233,11 @@ function CheckoutSection({ conversationId, checkout, onChanged }: { conversation
           <Badge tone={pending ? "warning" : checkout.step === "awaiting_email" ? "neutral" : "success"}>{STEP_LABEL[checkout.step!]}</Badge>
         </div>
         {pending && checkout.claimed ? <p className="text-fg-secondary">El cliente avisó que pagó. Verificá la acreditación antes de confirmar.</p> : null}
+        {checkout.credit ? (
+          <p className="text-fg-secondary">
+            Pasa de {checkout.credit.from} a {checkout.credit.to}: verificá el resultado y que el crédito no se haya usado. Saldo normal {ars(checkout.credit.balance)}.
+          </p>
+        ) : null}
         {pending && canConfirm ? (
           <Button size="sm" variant="primary" loading={busy} onClick={confirm}>
             Confirmar pago recibido

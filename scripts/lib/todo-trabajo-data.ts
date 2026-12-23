@@ -166,7 +166,8 @@ const SYSTEM_ONLY = ["YESO.PLANO.REMERO", "Valeria Rousseau", "todotrabajoarg@gm
 const PAID_NOTICE = "¡Listo! Ya confirmamos tu pago.";
 /**
  * Proceso de compra del Especialista en CV: textos FIJOS que envía el sistema (cada elemento = un mensaje).
- * Son dos procesos independientes: no comparten precio, asunto ni pedido.
+ * Son dos procesos independientes: no comparten precio, asunto ni pedido. Con el pago, el bot deriva y no
+ * ofrece nada más: la entrega en 48 h la gestiona la persona.
  */
 export const CHECKOUT_FLOWS: NonNullable<NonNullable<BotConfigPatch["checkout"]>["flows"]> = [
   {
@@ -178,10 +179,14 @@ export const CHECKOUT_FLOWS: NonNullable<NonNullable<BotConfigPatch["checkout"]>
     payment: ["El precio base es de $17.975 ARS.", ...PAYMENT_DATA],
     paid: [PAID_NOTICE],
     protectedTerms: SYSTEM_ONLY,
-    upsell: {
-      label: "Entrega exprés en 48 horas",
-      amount: 4975,
-      messages: ["Si querés, podés sumar la entrega dentro de 48 horas por $4.975 ARS adicionales.", "Te interesa sumarla o preferís esperar el plazo habitual?"],
+    paidHandoffNote: "Si corresponde, ofrecer entrega en 48 h por $4.975 extra (el bot no la ofreció).",
+    credit: {
+      from: "escaner_ats",
+      messages: [
+        "Los $6.975 abonados por el Escáner ATS se descuentan del Kit CV: el saldo normal sería de $11.000 ARS.",
+        "Si tu resultado fue menor al 69%, la profesionalización no tiene costo adicional. Con 69% o más se aplica ese descuento.",
+      ],
+      note: "Verificar pago, resultado y que el crédito no se haya usado. Menos de 69%: sin costo. 69% o más: saldo $11.000.",
     },
   },
   {
@@ -206,7 +211,7 @@ Además, si tu CV obtiene una compatibilidad inferior al 69%, ¡te lo profesiona
     payment: ["Te recordamos que el análisis cuesta $6.975 ARS.", ...PAYMENT_DATA],
     paid: [PAID_NOTICE],
     protectedTerms: SYSTEM_ONLY,
-    paidHandoffNote: "Falta que una persona revise el CV y comunique el resultado.",
+    paidHandoffNote: "Falta revisar el CV y comunicarle el resultado.",
   },
 ];
 
@@ -223,7 +228,7 @@ ESTILO (WhatsApp, obligatorio): escribí como una persona chateando, no como un 
 - No expliques todo de una: primero entendé qué necesita y después contá lo justo.
 - Sin frases de relleno ni repetir lo que dijo el cliente. Emojis: como mucho uno por respuesta.
 - *Negrita* solo para precios o nombres de servicios.
-- Adjunto sin texto (audio, foto o archivo): respondé solo "No puedo escuchar audios ni ver archivos por acá, me lo escribís?"
+- Adjunto sin texto (audio, foto o archivo), salvo un comprobante en el PROCESO DE COMPRA: respondé solo "No puedo escuchar audios ni ver archivos por acá, me lo escribís?"
 - Las fichas de servicio se copian textuales, cada una como un solo mensaje y con sus renglones en blanco tal cual (no son separadores).
 Ejemplo:
 ¡Dale! El Premium de 3 meses sale *$6.000* 🙌
@@ -244,7 +249,7 @@ https://whatsapp.com/channel/0029Vb962oR3WHTOOKybfs3K
 - Otra provincia o ciudad: decile que estamos trabajando para crear canales en su provincia o ciudad (no ofrezcas otra cosa).
 - Si no sabés la zona, preguntala antes de mandar un link.
 
-DERIVAR A UNA PERSONA: solo si el cliente lo pide, si acepta tu ofrecimiento de que lo contacten, o si hace falta verificar un pago, una cuenta o un saldo y el cliente lo necesita (en un PROCESO DE COMPRA, el aviso de pago no deriva). Si ofrecés el contacto, primero preguntá y esperá la respuesta. Nunca hagas una pregunta y derives en el mismo mensaje: si preguntás, no derives. "Quiero hablar con alguien" sin más detalle es un pedido de ayuda, no de una persona.`;
+DERIVAR A UNA PERSONA: solo si el cliente lo pide, si acepta tu ofrecimiento de que lo contacten, o si hace falta verificar un pago, una cuenta o un saldo y el cliente lo necesita (en un PROCESO DE COMPRA informá el evento: el sistema deriva). Si ofrecés el contacto, primero preguntá y esperá la respuesta. Nunca hagas una pregunta y derives en el mismo mensaje: si preguntás, no derives. "Quiero hablar con alguien" sin más detalle es un pedido de ayuda, no de una persona.`;
 
 export const TRANSFER_MESSAGE = "Te paso con una persona del equipo de Todo Trabajo para que lo revise. Te van a responder por este mismo chat. 🙌";
 // el runtime compara por SUBCADENA: frases completas para no derivar por "recursos humanos" u "operadores"
@@ -420,7 +425,7 @@ Es una evaluación personalizada donde te dice exactamente qué mejorar y cómo 
 3. Si no le interesa: ofrecé como recurso gratuito sumarse al canal de ofertas por WhatsApp de su zona (ver CANALES DE OFERTAS; si no sabés la zona, preguntala) y despedite cordialmente.
 
 IMPORTANTE (C): un "sí" a "Indicame si querés avanzar y te brindo toda la información" NO es una compra: enviá la ficha (paso 2). Después de su pregunta final, si dice que sí, registrá la oportunidad y ofrecé que una persona lo contacte.
-A y B son compras separadas: no mezcles precios, asuntos ni pedidos. Si quiere avanzar, registrá la oportunidad e informá el evento. Si dice que ya pagó: evento "payment_claimed", sin derivar. Si ya había abonado un Escáner y quiere el Kit CV, derivá para que acrediten lo abonado. Si duda, respondé en 1 o 2 oraciones.
+A y B son compras separadas: no mezcles precios, asuntos ni pedidos. Si quiere avanzar, registrá la oportunidad e informá el evento. Si dice que ya pagó: evento "payment_claimed". Si ya abonó el Escáner y quiere el Kit CV: evento "credit_request", sin preguntar el área ni enviar la ficha. El sistema deriva en ambos casos. Si duda, respondé en 1 o 2 oraciones.
 
 CRÉDITOS / SUITE CV / CV HARVARD: nunca hables de créditos ni de la Suite CV y no derives por eso. Respondé: "Eso no lo hacés vos: el análisis de tu CV lo hace nuestro equipo con el *Escáner ATS*. Querés que te cuente?" y, si dice que sí, seguí el flujo B. La optimización de LinkedIn no tiene precio cargado: se consulta con el equipo.
 - No analizás CVs ni das puntajes. No garantices superar filtros ATS, entrevistas ni empleo.

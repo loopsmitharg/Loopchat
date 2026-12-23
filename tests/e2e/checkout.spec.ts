@@ -11,10 +11,10 @@ const flow = {
   request: ["Enviá el archivo"],
   payment: ["Alias de prueba"],
   paid: ["¡Listo! Ya confirmamos tu pago."],
-  upsell: { label: "Entrega exprés", amount: 4975, messages: ["Sumás la entrega exprés por $4.975?"] },
+  paidHandoffNote: "Ofrecer entrega en 48 h",
 };
 
-test("una persona confirma el pago desde la conversación y el bot ofrece el adicional", async ({ page }) => {
+test("una persona confirma el pago desde la conversación y el bot avisa y deriva", async ({ page }) => {
   const pool = new Pool({ connectionString: DB, max: 1 });
   // compra en curso sobre una conversación DEMO atendida por el bot (el camino por chat está en tests/integration/checkout.test.ts)
   const { rows } = await pool.query(`
@@ -25,7 +25,7 @@ test("una persona confirma el pago desde la conversación y el bot ofrece el adi
     where c.attention_mode = 'bot' and (c.active_bot_id is null or c.active_bot_id = b.id) order by c.id limit 1`, [USERS.adminA]);
   const { id, bot_id, version_id } = rows[0];
   await pool.query(`update bot_versions set settings = jsonb_set(settings, '{config,checkout}', $2::jsonb) where id = $1`, [version_id, JSON.stringify({ flows: [flow] })]);
-  const state = { flow: flow.key, step: "awaiting_payment", label: flow.label, amount: flow.amount, offered: [], paid: [], claimed: true, botId: bot_id, versionId: version_id, last: null };
+  const state = { flow: flow.key, step: "awaiting_payment", label: flow.label, amount: flow.amount, offered: [], paid: [], claimed: true, credit: { from: "Escáner de prueba", to: "Kit de prueba", balance: 11000 }, botId: bot_id, versionId: version_id, last: null };
   await pool.query(`update conversations set checkout = $2::jsonb where id = $1`, [id, JSON.stringify(state)]);
   await pool.end();
 
@@ -38,12 +38,14 @@ test("una persona confirma el pago desde la conversación y el bot ofrece el adi
     if (!(await button.isVisible())) await page.getByRole("button", { name: "Ver ficha del contacto y oportunidades" }).click();
     await expect(button).toBeVisible();
     await expect(section).toContainText("Pago pendiente de validar");
+    await expect(section).toContainText("Pasa de Escáner de prueba a Kit de prueba");
     await noHorizontalOverflow(page);
     if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/checkout-${width}.png` });
   }
   page.once("dialog", (d) => d.accept());
   await button.click();
-  await expect(section).toContainText("Pago confirmado · adicional ofrecido");
+  await expect(section).toContainText("Pago confirmado");
   await expect(button).toHaveCount(0);
-  await expect(page.getByText("Sumás la entrega exprés por $4.975?").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("¡Listo! Ya confirmamos tu pago.").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Tomar conversación" })).toBeVisible({ timeout: 20_000 }); // derivada: el bot dejó de atender
 });

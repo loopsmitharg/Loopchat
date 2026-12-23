@@ -195,10 +195,10 @@ export const checkoutConfigSchema = z.object({
         paid: checkoutMessages.default([]),
         /** Textos que solo puede enviar el sistema (alias, titular). */
         protectedTerms: z.array(z.string().trim().min(3).max(80)).max(10).default([]),
-        /** Qué tiene que hacer la persona que recibe la conversación al confirmarse el pago. */
+        /** Qué tiene que hacer la persona que recibe la conversación después del pago. */
         paidHandoffNote: z.string().trim().max(200).default(""),
-        /** Adicional que se ofrece recién con el pago base confirmado. */
-        upsell: z.object({ label: z.string().trim().min(2).max(80), amount: z.number().positive().max(1e10), messages: checkoutMessages.min(1) }).nullable().default(null),
+        /** Descuenta lo abonado en otro flujo (`from`): se explica con textos fijos y una persona define el cobro. */
+        credit: z.object({ from: z.string().max(40), messages: checkoutMessages.min(1), note: z.string().trim().max(200).default("") }).nullable().default(null),
       }),
     )
     .max(5)
