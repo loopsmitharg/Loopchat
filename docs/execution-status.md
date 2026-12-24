@@ -33,6 +33,13 @@ Leyenda: `IMPLEMENTED` código completo · `VERIFIED_LOCAL` pruebas locales auto
 - Pruebas: typecheck y lint OK; integración con el bot real e IA guionada; E2E del botón a 1440/768/390 px. Única falla: `ssrf.test.ts` ('localhost.' no resuelve en este contenedor), ya fallaba antes del cambio. Simulaciones 19/24: las 5 restantes comprueban texto del dossier real, que no estaba disponible (se usó uno sintético).
 - NOT_DONE: prueba con IA real, despliegue (backup, migración, rebuild de app y worker, setup) y prueba real por WhatsApp. Las conversaciones abiertas siguen con la versión anterior del equipo hasta resolverse.
 
+## Historial de chats: "Ver mensajes anteriores" (2026-12-24) — rama `claude/loopchat-historial`, sin desplegar
+
+- IMPLEMENTED / VERIFIED_LOCAL: páginas anteriores, conversaciones previas del mismo contacto, empresa y canal en bloques con fecha y estado, y los tres errores de paginación. Detalle: `docs/diagnostico-historial.md`. Sin migración.
+- Probado con datos ficticios: 65 mensajes, avisos internos (también páginas enteras), chat resuelto y nuevo, recarga, reapertura, envíos fallidos, mensajes que llegan mientras se lee, otra empresa, otro canal y otro contacto.
+- Local: typecheck y lint OK, unit + integración 305/306 (falla `ssrf.test.ts` 'localhost.', previa a este cambio, por el DNS del contenedor), Playwright 28/28, build OK.
+- BLOCKED_EXTERNAL: auditoría de producción (`scripts/vps/audit-readonly.sh`); falta acceso al VPS. NOT_DONE: verificar qué versión corre y despliegue.
+
 ## Espera para juntar mensajes seguidos + Todo Trabajo sin "Alex" (2026-12-04) — desplegado `a7226bb`
 
 - Opción por bot `operation.waitForMoreSeconds` (0 por defecto, sin cambio para otras empresas): la respuesta se programa N s después del último mensaje del cliente; si llegan más, la espera se corre y se responde una sola vez (el disparador pasa a ser el último mensaje; el historial trae todos). Sin interfaz por ahora: se configura por script.

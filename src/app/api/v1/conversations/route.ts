@@ -8,6 +8,6 @@ export const GET = tenantRoute(async ({ req, ctx }) => {
     mode: (sp.get("mode") ?? undefined) as never,
     assignee: (sp.get("assignee") ?? undefined) as never,
     q: sp.get("q") ?? undefined,
-    before: sp.get("before") ?? undefined,
+    limit: sp.get("limit") ?? undefined,
   });
 });

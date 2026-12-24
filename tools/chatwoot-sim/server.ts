@@ -200,6 +200,20 @@ const server = createServer(async (req, res) => {
       if (b.duplicateDelivery) await emit(acc, webhookMsg(acc, conv, m, "message_created"));
       return json(res, 200, { conversationId: conv.id, messageId: m.id });
     }
+    // Chatwoot guarda en el mismo hilo sus mensajes de actividad (p. ej. "conversación resuelta")
+    if (p === "/__sim/activity" && req.method === "POST") {
+      const b = await body(req);
+      const conv = accounts.get(Number(b.accountId))?.conversations.find((c) => c.id === Number(b.conversationId));
+      if (!conv) return json(res, 404, { error: "conversation" });
+      for (let i = 0; i < Number(b.count ?? 1); i++) conv.messages.push({ id: nextId(), content: "Actividad simulada", message_type: 2, created_at: Math.floor(Date.now() / 1000), private: false, status: "sent", content_attributes: {}, source_id: null, sender: null });
+      return json(res, 200, { ok: true });
+    }
+    // reparte los mensajes de una conversación: uno por segundo desde `from` (UNIX)
+    if (p === "/__sim/spread" && req.method === "POST") {
+      const b = await body(req);
+      accounts.get(Number(b.accountId))?.conversations.find((c) => c.id === Number(b.conversationId))?.messages.forEach((m, k) => (m.created_at = Number(b.from) + k));
+      return json(res, 200, { ok: true });
+    }
     if (p === "/__sim/status" && req.method === "POST") {
       const b = await body(req);
       const acc = accounts.get(Number(b.accountId));
