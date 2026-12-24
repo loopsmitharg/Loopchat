@@ -14,15 +14,22 @@ const flow = {
   paidHandoffNote: "Ofrecer entrega en 48 h",
 };
 
-test("una persona confirma el pago desde la conversación y el bot avisa y deriva", async ({ page }) => {
+test("una persona confirma el pago desde la conversación y el bot avisa y deriva", async ({ page, request }) => {
   const pool = new Pool({ connectionString: DB, max: 1 });
-  // compra en curso sobre una conversación DEMO atendida por el bot (el camino por chat está en tests/integration/checkout.test.ts)
+  // contacto propio: esta prueba deriva la conversación y no debe tocar las que usan otras pruebas
+  const phone = "+5491160007001";
+  const { accounts } = await (await request.get("http://localhost:3011/__sim/state")).json();
+  const account = accounts.find((a: { conversations: { messages: { content: string | null }[] }[] }) => a.conversations.some((c) => c.messages.some((m) => m.content?.includes("taladro"))));
+  await request.post("http://localhost:3011/__sim/incoming", { data: { accountId: account.id, phone, name: "Compra (DEMO)", content: "Hola! Cuál es el precio del taladro percutor?" } });
+  const answered = `select 1 from messages m join conversations c on c.id = m.conversation_id join contacts k on k.id = c.contact_id where k.phone_e164 = $1 and m.direction = 'out' and m.status = 'sent'`;
+  await expect.poll(async () => (await pool.query(answered, [phone])).rowCount, { timeout: 20_000 }).toBeGreaterThan(0);
+  // compra en curso sobre una conversación atendida por el bot (el camino por chat está en tests/integration/checkout.test.ts)
   const { rows } = await pool.query(`
     select c.id, b.id as bot_id, b.published_version_id as version_id
     from conversations c join contacts k on k.id = c.contact_id
       join bots b on b.tenant_id = c.tenant_id and b.published_version_id is not null and b.status = 'active'
       join memberships m on m.tenant_id = c.tenant_id join "user" u on u.id = m.user_id and u.email = $1
-    where c.attention_mode = 'bot' and (c.active_bot_id is null or c.active_bot_id = b.id) order by c.id limit 1`, [USERS.adminA]);
+    where c.attention_mode = 'bot' and (c.active_bot_id is null or c.active_bot_id = b.id) and k.phone_e164 = $2 limit 1`, [USERS.adminA, phone]);
   const { id, bot_id, version_id } = rows[0];
   await pool.query(`update bot_versions set settings = jsonb_set(settings, '{config,checkout}', $2::jsonb) where id = $1`, [version_id, JSON.stringify({ flows: [flow] })]);
   const state = { flow: flow.key, step: "awaiting_payment", label: flow.label, amount: flow.amount, offered: [], paid: [], claimed: true, credit: { from: "Escáner de prueba", to: "Kit de prueba", balance: 11000 }, botId: bot_id, versionId: version_id, last: null };
