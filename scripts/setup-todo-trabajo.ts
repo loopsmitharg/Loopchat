@@ -18,7 +18,7 @@ import { createAiConnection, listAiConnections } from "../src/server/services/ai
 import { createBot, getBot, listBots, publishBot, updateBotSettings } from "../src/server/services/bots";
 import { createTeam, getTeam, listTeams, publishTeam, saveTeamDraft, setTeamStatus } from "../src/server/services/teams";
 import type { TeamEdge, TeamGraph } from "../src/lib/team/types";
-import { BOTS, COMPANY_PROFILE, COMPANY_RULES, OBSOLETE_RULES, CROSS_KEYWORDS, ENTRY_KEYWORDS, FROM_SUPPORT, HANDOFF_KEYWORDS, PIPELINES, WHATSAPP_STYLE, PRODUCTS, TENANT, extractSections, type BotKey } from "./lib/todo-trabajo-data";
+import { BOTS, KNOWLEDGE_DOCS, COMPANY_PROFILE, COMPANY_RULES, OBSOLETE_RULES, CROSS_KEYWORDS, ENTRY_KEYWORDS, FROM_SUPPORT, HANDOFF_KEYWORDS, PIPELINES, WHATSAPP_STYLE, PRODUCTS, TENANT, extractSections, type BotKey } from "./lib/todo-trabajo-data";
 
 /**
  * Configura (idempotente) la empresa Todo Trabajo en Loopchat usando los servicios reales:
@@ -35,7 +35,8 @@ async function main() {
   // en el VPS: TODO_TRABAJO_ALLOW_PRODUCTION=1, con backup previo de la base (docs/operations.md)
   if (process.env.NODE_ENV === "production" && process.env.TODO_TRABAJO_ALLOW_PRODUCTION !== "1") throw new Error("Ejecutar con NODE_ENV de desarrollo (entorno local) o con TODO_TRABAJO_ALLOW_PRODUCTION=1.");
   const dossierPath = path.resolve(process.env.TODO_TRABAJO_DOSSIER ?? "../TodoTrabajo/docs/informacion-empresarial-y-comercial.md");
-  const dossier = fs.readFileSync(dossierPath, "utf8");
+  // sin el dossier (no está versionado) se conservan los documentos de conocimiento ya cargados
+  const dossier = fs.existsSync(dossierPath) ? fs.readFileSync(dossierPath, "utf8") : null;
   const db = getDb();
   const report: Record<string, unknown> = { dossier: dossierPath };
 
@@ -77,8 +78,15 @@ async function main() {
   log("perfil de IA y reglas obligatorias:", report.rules);
 
   /* 4) Conocimiento: un documento por tema, texto literal del dossier ---------------------- */
-  const sections = extractSections(dossier);
   let sources = await listKnowledge(ctx);
+  const sections = dossier
+    ? extractSections(dossier)
+    : KNOWLEDGE_DOCS.map((d) => {
+        const found = sources.find((x) => x.title === d.title);
+        if (!found) throw new Error(`Sin dossier (${dossierPath}) y sin el documento "${d.title}" cargado`);
+        return { ...d, content: "".padEnd(found.charCount) };
+      });
+  if (!dossier) log("dossier no encontrado: se conservan los documentos de conocimiento cargados");
   const knowledgeIds: Record<string, string> = {};
   for (const s of sections) {
     const found = sources.find((x) => x.title === s.title);
