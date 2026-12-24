@@ -6,6 +6,7 @@ import { buildPolicy, type PolicyInput, type PolicyOutput } from "@/lib/instruct
 import type { AiTool } from "@/lib/flow/types";
 import type { BotConfig } from "@/lib/bot-config";
 import type { ChatMessage } from "../ai/types";
+import { CHECKOUT_EVENTS, type CheckoutEvent } from "@/lib/checkout";
 import type { FlowContext } from "./interpreter";
 
 /** Directivas de plataforma (no editables por el tenant). Defensa ante prompt injection e invenciones. */
@@ -77,6 +78,8 @@ export type PromptInput = {
   quoteEnabled?: boolean;
   /** Resumen estructurado del traspaso interno (equipos de chatbots). */
   transferNote?: string | null;
+  /** Proceso de compra: eventos que la IA puede informar y paso actual (null = sin proceso configurado). */
+  checkout?: string | null;
   /** Vista "Ver instrucciones efectivas": los datos se reemplazan por una descripción. */
   preview?: boolean;
 };
@@ -109,6 +112,7 @@ export function buildPrompt(input: PromptInput): BuiltPrompt {
   if (allowed.has("use_catalog") && input.catalog?.canSendPhotos && input.catalog.products.some((p) => p.hasPhoto)) fields.push('"photo": código del producto (ej. "P1") si el cliente quiere ver la foto de un producto que tiene foto; si no, null');
   if (allowed.has("collect_data") && input.fields?.length) fields.push('"collected": objeto {clave: valor} SOLO con datos que el cliente dijo explícitamente en su último mensaje (claves de la lista de datos comerciales); si no hay, {}');
   if (input.trackResolution) fields.push('"resolved": false si no pudiste responder la consulta del cliente con la información disponible; true en caso contrario');
+  if (input.checkout) fields.push('"checkout": {"event", "flow"} según PROCESO DE COMPRA, solo si el último mensaje del cliente corresponde a un evento; si no, null');
 
   const data: { title: string; body: string }[] = [];
   const pv = input.preview;
@@ -124,7 +128,7 @@ export function buildPrompt(input: PromptInput): BuiltPrompt {
   if (objectives) data.push({ title: "DATOS COMERCIALES A RECOPILAR", body: objectives });
 
   const dataText = data.length ? `\n\n${data.map((d) => d.body).join("\n\n")}` : "";
-  const system = `${policy.text}${dataText}
+  const system = `${policy.text}${dataText}${input.checkout ? `\n\n${input.checkout}` : ""}
 
 FORMATO DE SALIDA: respondé SOLO un objeto JSON con las claves:
 ${fields.map((f) => `- ${f}`).join("\n")}`;
@@ -150,6 +154,8 @@ export type AiDecision = {
   malformed?: boolean;
   /** La respuesta original se retuvo por datos comerciales no verificados. */
   commercialGuard?: boolean;
+  /** Evento del proceso de compra que informó la IA (lo valida el servidor contra el paso actual). */
+  checkout?: CheckoutEvent | null;
 };
 
 /** Texto con forma de estructura interna (JSON, claves del contrato) que no debe llegar al cliente. */
@@ -181,7 +187,7 @@ const present = (v: unknown) => v !== undefined && v !== null && v !== false && 
  * no habilitada o con datos inválidos se descarta y se registra como bloqueada
  * (el modelo no puede escalar privilegios; la autorización se valida en el servidor).
  */
-export function parseAiDecision(raw: string, tools: AiTool[], stageNames: string[], extras: { productRefs?: string[]; fieldKeys?: string[]; allStageNames?: string[]; quoteEnabled?: boolean } = {}): AiDecision {
+export function parseAiDecision(raw: string, tools: AiTool[], stageNames: string[], extras: { productRefs?: string[]; fieldKeys?: string[]; allStageNames?: string[]; quoteEnabled?: boolean; checkoutFlows?: string[] } = {}): AiDecision {
   const allowed = new Set(tools);
   const blocked: string[] = [];
   const j = extractJson(raw);
@@ -258,7 +264,15 @@ export function parseAiDecision(raw: string, tools: AiTool[], stageNames: string
   }
   const resolved = typeof j.resolved === "boolean" ? j.resolved : null;
   const quote = j.quote === true && Boolean(extras.quoteEnabled) && (allowed.has("create_opportunity") || allowed.has("update_stage"));
-  return { reply, intent, handoff, opportunity, quote, task, photo, collected, resolved, blocked };
+  let checkout: CheckoutEvent | null = null;
+  const c = j.checkout as Record<string, unknown> | null | undefined;
+  if (extras.checkoutFlows?.length && c && typeof c === "object" && present(c)) {
+    const event = CHECKOUT_EVENTS.find((e) => e === c.event);
+    const flow = extras.checkoutFlows.find((f) => f === c.flow) ?? null;
+    if (event) checkout = { event, flow };
+    else blocked.push("checkout: evento desconocido");
+  }
+  return { reply, intent, handoff, opportunity, quote, task, photo, collected, resolved, blocked, checkout };
 }
 
 export function historyToMessages(history: { direction: "in" | "out"; content: string }[], lastMessage: string): ChatMessage[] {

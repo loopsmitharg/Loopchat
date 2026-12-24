@@ -10,7 +10,7 @@ import { badRequest, notFound } from "../http/errors";
 import { runFlow, type FlowContext, type FlowEffects, type RunState } from "../flows/interpreter";
 import { compileInstructionsBot } from "../flows/compile";
 import { runAiTurn, type ModelCall, type SimState } from "../flows/ai-turn";
-import { splitIntoMessages } from "@/lib/message-split";
+import { outgoingParts } from "@/lib/message-split";
 import { checkInsult, HANDOFF_LABELS, OUT_OF_HOURS_NOTE, type HandoffCode } from "../flows/policy";
 import { draftSettings, settingsFromVersion, type BotSettings } from "../flows/settings";
 import { resolvePersona } from "@/lib/instructions/persona";
@@ -199,7 +199,7 @@ export class BotSim {
       stillInControl: async () => !this.shared.handedOff,
       sendMessage: async (text) => {
         // igual que el envío real: varios mensajes si el bot lo tiene activado (sin pausas en la prueba)
-        for (const part of this.settings.config.personality.splitMessages ? splitIntoMessages(text) : [text]) {
+        for (const part of outgoingParts(text, this.settings.config)) {
           events.push({ kind: "bot", text: part });
           history.push({ direction: "out", content: part });
         }

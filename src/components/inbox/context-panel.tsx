@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api-client";
+import { ars, type CheckoutState } from "@/lib/checkout";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { ACTIVITY_LABEL } from "./labels";
@@ -68,6 +69,8 @@ export function ContextPanel({ detail, stages, canWriteOpp, onChanged }: { detai
           <LeadDataList contactId={c.id} values={detail.leadData ?? []} canEdit={canWriteContact} onChanged={onChanged} />
         </section>
       ) : null}
+
+      {detail.conversation.checkout?.step ? <CheckoutSection conversationId={detail.conversation.id} checkout={detail.conversation.checkout} onChanged={onChanged} /> : null}
 
       <section aria-labelledby="ctx-opps">
         <div className="mb-2 flex items-center justify-between">
@@ -186,5 +189,61 @@ export function ContextPanel({ detail, stages, canWriteOpp, onChanged }: { detai
         </ul>
       </section>
     </div>
+  );
+}
+
+const STEP_LABEL: Record<NonNullable<CheckoutState["step"]>, string> = {
+  awaiting_email: "Esperando que el cliente envíe el correo",
+  awaiting_payment: "Pago pendiente de validar",
+  done: "Pago confirmado",
+};
+
+/** Compra en curso por chat. Confirmar el pago es siempre una acción de una persona. */
+function CheckoutSection({ conversationId, checkout, onChanged }: { conversationId: string; checkout: CheckoutState; onChanged: () => void }) {
+  const toast = useToast();
+  const canConfirm = useCan("conversation:reply");
+  const [busy, setBusy] = useState(false);
+  const pending = checkout.step === "awaiting_payment";
+
+  async function confirm() {
+    if (!window.confirm(`¿Verificaste que se acreditaron ${ars(checkout.amount)}? Al confirmar, si el bot sigue a cargo, le avisa al cliente y te deriva la conversación.`)) return;
+    setBusy(true);
+    try {
+      const r = await api<{ next: "bot" | "human"; note: string }>(`/api/v1/conversations/${conversationId}/payment`, { body: {} });
+      toast.push("success", r.next === "bot" ? "Pago confirmado: el bot le avisa al cliente y deriva la conversación." : `Pago confirmado. ${r.note}`.trim());
+    } catch (e) {
+      toast.push("error", (e as ApiError).message);
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  }
+
+  return (
+    <section aria-labelledby="ctx-checkout">
+      <h3 id="ctx-checkout" className="mb-2 text-[11.5px] font-semibold uppercase tracking-wide text-fg-muted">
+        Compra en curso
+      </h3>
+      <div className="flex flex-col gap-2 rounded-md border border-border bg-surface p-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <span className="font-medium">{checkout.label}</span>
+          <span className="shrink-0 tabular text-fg-secondary">{ars(checkout.amount)}</span>
+        </div>
+        <div>
+          <Badge tone={pending ? "warning" : checkout.step === "awaiting_email" ? "neutral" : "success"}>{STEP_LABEL[checkout.step!]}</Badge>
+        </div>
+        {pending && checkout.claimed ? <p className="text-fg-secondary">El cliente avisó que pagó. Verificá la acreditación antes de confirmar.</p> : null}
+        {checkout.credit ? (
+          <p className="text-fg-secondary">
+            Pasa de {checkout.credit.from} a {checkout.credit.to}: verificá el resultado y que el crédito no se haya usado. Saldo normal {ars(checkout.credit.balance)}.
+          </p>
+        ) : null}
+        {pending && canConfirm ? (
+          <Button size="sm" variant="primary" loading={busy} onClick={confirm}>
+            Confirmar pago recibido
+          </Button>
+        ) : null}
+      </div>
+    </section>
   );
 }

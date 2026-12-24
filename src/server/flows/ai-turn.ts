@@ -1,15 +1,18 @@
 import "server-only";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import type { AiTool, FlowNode } from "@/lib/flow/types";
 import { db, type Tx } from "../db";
 import { contacts, conversations, opportunities, pipelines, stages, type ConversationBotState, type LeadData } from "../db/schema";
 import { pipelineScope } from "./pipeline-scope";
 import { INSTRUCTIONS_VERSION, type PolicyInput } from "@/lib/instructions/build";
 import { liveMandatoryRules, tenantHoursSummary } from "../services/ai-profile";
+import { ATTACHMENT_ONLY } from "@/lib/message-split";
 import type { Ctx } from "../authz/context";
 import { searchKnowledge } from "../services/knowledge";
 import { getCatalogItems, searchCatalog, type CatalogItem } from "../services/products";
 import { checkCommercialClaims } from "@/lib/commercial-guard";
+import { applyCheckoutEvent, checkoutPrompt, mentionsProtected, waitingReply, type CheckoutEffect, type CheckoutEvent, type CheckoutState, type PriorPayments } from "@/lib/checkout";
+import { addContactTags } from "../services/contacts";
 import { activeLeadFields, applyCollectedLeadData } from "../services/lead-fields";
 import { createOpportunity, updateOpportunity } from "../services/opportunities";
 import { createTask } from "../services/tasks";
@@ -108,6 +111,8 @@ export type TurnEnv = {
   team?: PolicyInput["team"];
   /** Clave estable del paso (ejecución:nodo:paso): idempotencia de las acciones ante reintentos. */
   actionKey?: string;
+  /** Versión del bot en ejecución (la usa el proceso de compra para continuar tras la confirmación del pago). */
+  versionId?: string;
   /** Autoridad del bot para efectos reales (runtime). null/ausente en simulación. */
   authority?: BotAuthority | null;
   /** Descarta la generación guardada de este paso (salida inválida: el reintento debe volver a generar). */
@@ -139,7 +144,7 @@ async function catalogForTurn(env: TurnEnv, scopeIds: string[] | null): Promise<
   return { ...res, matches: [...res.matches, ...extra].slice(0, 5) };
 }
 
-export type SimState = { unresolvedStreak: number; opps?: Record<string, { stageId: string; title: string; stageName: string; pipelineName: string }> };
+export type SimState = { unresolvedStreak: number; checkout?: CheckoutState | null; opps?: Record<string, { stageId: string; title: string; stageName: string; pipelineName: string }> };
 
 export function emptyTurnLog(): TurnLog {
   return { aiCalled: false, inputTokens: 0, outputTokens: 0, latencyMs: 0, knowledge: [], products: [], tools: [], blocked: [], actions: [] };
@@ -193,6 +198,10 @@ export async function runAiTurn(env: TurnEnv): Promise<{ result: AiNodeResult; l
   const mandatoryRules = await liveMandatoryRules(tenantId);
   const hours = settings.company ? (await tenantHoursSummary(tenantId)).hours : null;
   const disabled = new Set(cfg.behavior.disabledCompanyRules);
+  const flows = cfg.checkout.flows;
+  let checkout: CheckoutState | null = null;
+  if (flows.length) checkout = env.dryRun ? (env.simState?.checkout ?? null) : await loadCheckout(tenantId, env.conversationId);
+  const prior = flows.length ? await priorPayments(env) : { paid: [], claimed: [] };
   const built = buildPrompt({
     botInstructions: settings.instructions,
     nodeInstructions: env.node.data.instructions,
@@ -214,6 +223,7 @@ export async function runAiTurn(env: TurnEnv): Promise<{ result: AiNodeResult; l
     opportunityPolicy: cfg.pipeline.createOpportunity === "any_inquiry" ? "any_inquiry" : "purchase_intent",
     quoteEnabled: Boolean(quoteStage),
     transferNote: env.transferNote ?? null,
+    checkout: flows.length ? checkoutPrompt(flows, checkout, prior) : null,
   });
   const system = built.system;
   log.instructions = { version: INSTRUCTIONS_VERSION, hash: built.hash };
@@ -227,7 +237,7 @@ export async function runAiTurn(env: TurnEnv): Promise<{ result: AiNodeResult; l
   log.inputTokens = out.inputTokens ?? 0;
   log.outputTokens = out.outputTokens ?? 0;
 
-  const decision0 = parseAiDecision(out.text, tools, stageNames, { productRefs: [...refMap.keys()], fieldKeys: fields.map((f) => f.key), allStageNames: allStages.map((s) => s.name), quoteEnabled: Boolean(quoteStage) });
+  const decision0 = parseAiDecision(out.text, tools, stageNames, { productRefs: [...refMap.keys()], fieldKeys: fields.map((f) => f.key), allStageNames: allStages.map((s) => s.name), quoteEnabled: Boolean(quoteStage), checkoutFlows: flows.map((f) => f.key) });
   // salida inválida o truncada: nunca se envía; se reintenta (si tiene sentido) o se deriva
   if (out.truncated || decision0.malformed) {
     const reason = out.truncated ? "La IA cortó la respuesta por el límite de tokens" : "La IA devolvió una respuesta con formato inválido";
@@ -237,8 +247,39 @@ export async function runAiTurn(env: TurnEnv): Promise<{ result: AiNodeResult; l
     throw new AiOutputInvalid(reason, !out.truncated);
   }
   const decision = decision0;
+  // proceso de compra: el servidor valida el evento contra el paso y envía textos fijos en lugar de los de la IA
+  let checkoutEffect: CheckoutEffect | null = null;
+  // un adjunto sin texto después de los datos de pago se toma como comprobante: pago avisado, sin verificar
+  if (checkout?.step === "awaiting_payment" && env.message === ATTACHMENT_ONLY) decision.checkout = { event: "payment_claimed", flow: checkout.flow };
+  if (decision.checkout) {
+    const r = await advanceCheckout(env, flows, checkout, prior, decision.checkout);
+    checkout = r.state;
+    checkoutEffect = r.effect;
+    if (r.effect) {
+      log.tools.push("checkout");
+      log.actions.push({ kind: env.dryRun ? "simulated" : "executed", text: `Proceso de compra: ${decision.checkout.event}${checkout.label ? ` (${checkout.label})` : ""}` });
+      if (r.tags.length) log.actions.push({ kind: env.dryRun ? "simulated" : "executed", text: `${env.dryRun ? "Agregaría" : "Agregó"} etiqueta: ${r.tags.join(", ")}` });
+      decision.reply = r.effect.messages.join("\n---\n") || null;
+      decision.handoff = null;
+      decision.task = null;
+      decision.resolved = true;
+    } else {
+      decision.blocked.push(`checkout: "${decision.checkout.event}" no corresponde al paso actual`);
+      const waiting = waitingReply(checkout);
+      if (waiting) {
+        decision.reply = waiting;
+        decision.handoff = null;
+        decision.resolved = true;
+      }
+    }
+  }
+  if (!checkoutEffect && decision.reply && mentionsProtected(flows, decision.reply)) {
+    decision.blocked.push("respuesta retenida: la IA no puede enviar los datos de pago");
+    decision.reply = waitingReply(checkout);
+    if (!decision.reply && !decision.handoff) decision.handoff = { reason: "El cliente consulta por los datos de pago" };
+  }
   // validación comercial del lado del servidor: importes, descuentos, stock, confirmaciones de venta y plazos
-  if (decision.reply) {
+  if (decision.reply && !checkoutEffect) {
     const authorizedText = [
       settings.instructions,
       env.node.data.instructions ?? "",
@@ -346,7 +387,7 @@ export async function runAiTurn(env: TurnEnv): Promise<{ result: AiNodeResult; l
   }
 
   // productos consultados → memoria comercial; racha de consultas sin resolver → derivación
-  let handoff: AiNodeResult["handoff"] = decision.handoff ? { ...decision.handoff, code: decision.commercialGuard ? "commercial_guard" : "ai" } : toolFailure;
+  let handoff: AiNodeResult["handoff"] = checkoutEffect?.handoff ? { reason: checkoutEffect.handoff, code: "checkout" } : decision.handoff ? { ...decision.handoff, code: decision.commercialGuard ? "commercial_guard" : "ai" } : toolFailure;
   // oportunidad de alto valor: derivación determinística (no depende de que la IA lo decida)
   const amount = decision.opportunity?.amount ?? null;
   if (!handoff && cfg.behavior.highValueAmount !== null && amount !== null && amount >= cfg.behavior.highValueAmount) {
@@ -370,6 +411,45 @@ export async function runAiTurn(env: TurnEnv): Promise<{ result: AiNodeResult; l
   if (handoff) log.tools.push("handoff");
 
   return { result: { reply: decision.reply, intent: decision.intent, handoff, attachments }, log };
+}
+
+async function loadCheckout(tenantId: string, conversationId: string | null): Promise<CheckoutState | null> {
+  if (!conversationId) return null;
+  const conv = await db.query.conversations.findFirst({ columns: { checkout: true }, where: and(eq(conversations.id, conversationId), eq(conversations.tenantId, tenantId)) });
+  return conv?.checkout ?? null;
+}
+
+/** Pagos del mismo contacto en sus otras conversaciones (el Escáner pudo pagarse en una ya resuelta). */
+async function priorPayments(env: TurnEnv): Promise<PriorPayments> {
+  const prior: PriorPayments = { paid: [], claimed: [] };
+  if (env.dryRun || !env.contactId || !env.conversationId) return prior;
+  const rows = await db.select({ checkout: conversations.checkout }).from(conversations).where(and(eq(conversations.tenantId, env.tenantId), eq(conversations.contactId, env.contactId), ne(conversations.id, env.conversationId), isNotNull(conversations.checkout)));
+  for (const { checkout: c } of rows) {
+    prior.paid.push(...(c?.paid ?? []));
+    if (c?.claimed && c.flow) prior.claimed.push(c.flow);
+  }
+  return prior;
+}
+
+/** Aplica el evento sobre el estado VIGENTE (relee con bloqueo: una persona pudo confirmar el pago mientras la IA respondía). */
+async function advanceCheckout(env: TurnEnv, flows: BotSettings["config"]["checkout"]["flows"], seen: CheckoutState | null, prior: PriorPayments, ev: CheckoutEvent) {
+  const key = env.actionKey ?? null;
+  if (env.dryRun || !env.conversationId) {
+    const r = applyCheckoutEvent(flows, seen, ev, key, prior);
+    if (env.simState) env.simState.checkout = r.state;
+    return { ...r, tags: r.effect?.tags ?? [] };
+  }
+  const convId = env.conversationId;
+  const owner = { botId: env.authority?.botId ?? null, versionId: env.versionId ?? null };
+  return withBotAuthority(env.authority, async (tx) => {
+    const cur = (await tx.query.conversations.findFirst({ columns: { checkout: true }, where: and(eq(conversations.id, convId), eq(conversations.tenantId, env.tenantId)) }))?.checkout ?? null;
+    const r = applyCheckoutEvent(flows, cur, ev, key, prior);
+    if (!r.effect) return { ...r, tags: [] };
+    const state = { ...r.state, ...owner };
+    await tx.update(conversations).set({ checkout: state }).where(and(eq(conversations.id, convId), eq(conversations.tenantId, env.tenantId)));
+    const tags = env.contactId ? await addContactTags(tx, env.tenantId, env.contactId, r.effect.tags) : [];
+    return { ...r, state, tags };
+  });
 }
 
 /**

@@ -12,7 +12,7 @@ import { enqueue } from "../jobs/queue";
 import { log } from "../log";
 import { loadProviderForTenant } from "../services/ai-connections";
 import { retryOutbound, sendOutbound } from "../services/outbound";
-import { splitIntoMessages, typingDelayMs } from "@/lib/message-split";
+import { ATTACHMENT_ONLY, outgoingParts, typingDelayMs } from "@/lib/message-split";
 import { completeAiCall, getPlanState, isOperational, reserveAiCall } from "../services/usage";
 import { AiOutputInvalid, applyOpportunity, BotAuthorityLost, runAiTurn, type BotAuthority, type TurnLog } from "./ai-turn";
 import { claimPending, drainPendingMessage } from "./trigger";
@@ -78,7 +78,7 @@ export function makeRuntimeEffects(run: RunRow, bot: typeof bots.$inferSelect, s
     },
     async sendMessage(text, key) {
       // varios mensajes: cada parte con su clave de idempotencia (un reintento no reenvía las ya mandadas)
-      const parts = settings.config.personality.splitMessages ? splitIntoMessages(text) : [text];
+      const parts = outgoingParts(text, settings.config);
       let sent = false;
       for (const [i, part] of parts.entries()) {
         if (i > 0) {
@@ -165,6 +165,7 @@ async function runAiNode(ctx: Ctx, run: RunRow, settings: BotSettings, node: Flo
     botName: (await db.query.bots.findFirst({ columns: { name: true }, where: eq(bots.id, run.botId) }))?.name ?? "",
     team: conv?.teamVersionId ? await teamContext(run.tenantId, conv.teamVersionId, run.botId) : null,
     actionKey: key,
+    versionId: run.versionId,
     authority,
     async onInvalidOutput() {
       await db.delete(aiTurnResults).where(and(eq(aiTurnResults.key, key), eq(aiTurnResults.tenantId, run.tenantId)));
@@ -385,7 +386,7 @@ async function executeRunJobInner(job: RunJob, attempt: number, maxAttempts: num
     // mensajes que llegaron durante la espera: se responde a todos juntos tomando el último como disparador
     const p = await claimPending(run.conversationId);
     if (p) {
-      job = { ...job, message: p.text || (p.hasAttachments ? "(el cliente envió un adjunto)" : "") };
+      job = { ...job, message: p.text || (p.hasAttachments ? ATTACHMENT_ONLY : "") };
       run = { ...run, context: { ...(run.context as Record<string, unknown>), lastMessage: job.message } };
     }
   }
