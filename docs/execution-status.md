@@ -23,7 +23,15 @@ Leyenda: `IMPLEMENTED` código completo · `VERIFIED_LOCAL` pruebas locales auto
 | 12 QA, seguridad, responsive | VERIFIED_LOCAL | Pruebas reales listadas en `qa-final.md` |
 | 13 Ship V1 | **VERIFIED_LOCAL / BLOCKED_EXTERNAL** (no `SHIPPED`) | Despliegue y validación real requieren VPS, dominio, Meta y claves IA |
 
-## Todo Trabajo: proceso de compra de Kit CV y Escáner ATS (2026-12-23) — IMPLEMENTED + VERIFIED_LOCAL, **sin desplegar**
+## Despliegue: proceso de compra, etiquetas e historial (2026-12-24) — `365116c`
+
+- Integradas `claude/todo-trabajo-kitcv-ats`, `claude/todo-trabajo-etiquetas` y `claude/loopchat-historial`. La alternativa local del 2026-12-18 (solo instrucciones) queda en `version-local-de-cambios`, sin desplegar; de ella solo se tomó `scripts/setup-todo-trabajo.ts` (funciona sin el dossier).
+- Parches de seguridad: better-auth 1.7.32, vite 8.4.6, semver 7.8.6. CI verde (lint, tipos, unit, integración, auditoría, build, E2E, seguridad).
+- VPS: backup `~/pre-checkout-20261224-173605.dump`, imágenes anteriores `loopchat-{app,worker,monitor}:pre-checkout`, migración `0006`, equipo v17 (Especialista en CV v17, Recepción v15, resto v16), health 200 local y público.
+- El setup en el contenedor requiere `NODE_OPTIONS=--conditions=react-server`.
+- NOT_DONE: compra completa con IA real y prueba real por WhatsApp. Las conversaciones abiertas siguen con la versión anterior hasta resolverse.
+
+## Todo Trabajo: proceso de compra de Kit CV y Escáner ATS (2026-12-23) — desplegado `365116c`
 
 - Los dos servicios son los flujos A y B del bot "Especialista en CV e IA". La IA solo informa eventos; el servidor envía los textos fijos y controla los pasos (`src/lib/checkout.ts`, `config.checkout`, apagado por defecto). Textos y precios: `CHECKOUT_FLOWS` en `scripts/lib/todo-trabajo-data.ts`.
 - Pago: no hay integración con el medio de cobro. "Ya pagué" o un comprobante → el bot avisa que queda pendiente de verificación y deriva. Una persona lo confirma con "Confirmar pago recibido" en la ficha (`POST /api/v1/conversations/:id/payment`); si el bot sigue a cargo, avisa y deriva de inmediato. El bot no ofrece la entrega en 48 h: la gestiona la persona (nota en la derivación).
@@ -33,7 +41,7 @@ Leyenda: `IMPLEMENTED` código completo · `VERIFIED_LOCAL` pruebas locales auto
 - Pruebas: typecheck y lint OK; integración con el bot real e IA guionada; E2E del botón a 1440/768/390 px. Única falla: `ssrf.test.ts` ('localhost.' no resuelve en este contenedor), ya fallaba antes del cambio. Simulaciones 19/24: las 5 restantes comprueban texto del dossier real, que no estaba disponible (se usó uno sintético).
 - NOT_DONE: prueba con IA real, despliegue (backup, migración, rebuild de app y worker, setup) y prueba real por WhatsApp. Las conversaciones abiertas siguen con la versión anterior del equipo hasta resolverse.
 
-## Historial de chats: "Ver mensajes anteriores" (2026-12-24) — rama `claude/loopchat-historial`, sin desplegar
+## Historial de chats: "Ver mensajes anteriores" (2026-12-24) — desplegado `365116c`
 
 - IMPLEMENTED / VERIFIED_LOCAL: páginas anteriores, conversaciones previas del mismo contacto, empresa y canal en bloques con fecha y estado, y los tres errores de paginación. Detalle: `docs/diagnostico-historial.md`. Sin migración.
 - Probado con datos ficticios: 65 mensajes, avisos internos (también páginas enteras), chat resuelto y nuevo, recarga, reapertura, envíos fallidos, mensajes que llegan mientras se lee, otra empresa, otro canal y otro contacto.
