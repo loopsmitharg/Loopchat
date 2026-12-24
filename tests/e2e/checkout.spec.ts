@@ -56,3 +56,18 @@ test("una persona confirma el pago desde la conversación y el bot avisa y deriv
   await expect(page.getByText("¡Listo! Ya confirmamos tu pago.").first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Tomar conversación" })).toBeVisible({ timeout: 20_000 }); // derivada: el bot dejó de atender
 });
+
+test("guardar la ficha del contacto no borra una etiqueta que sumó el bot mientras estaba abierta", async ({ page }) => {
+  const pool = new Pool({ connectionString: DB, max: 1 });
+  const { rows } = await pool.query(`select k.id from contacts k join memberships m on m.tenant_id = k.tenant_id join "user" u on u.id = m.user_id and u.email = $1 where k.name like 'Lucía%' limit 1`, [USERS.adminA]);
+  await login(page, USERS.adminA);
+  await page.goto(`/contactos/${rows[0].id}`);
+  await page.getByLabel("Notas").fill("nota nueva");
+  await pool.query(`update contacts set tags = array_append(tags, 'CV Analyzer') where id = $1`, [rows[0].id]);
+  await page.getByRole("button", { name: "Guardar" }).first().click();
+  await expect(page.getByText("Contacto actualizado.")).toBeVisible();
+  const after = await pool.query(`select tags, notes from contacts where id = $1`, [rows[0].id]);
+  await pool.end();
+  expect(after.rows[0].notes).toBe("nota nueva");
+  expect(after.rows[0].tags).toContain("CV Analyzer");
+});

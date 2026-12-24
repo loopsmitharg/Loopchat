@@ -174,6 +174,7 @@ export const CHECKOUT_FLOWS: NonNullable<NonNullable<BotConfigPatch["checkout"]>
     key: "kit_cv",
     label: "Kit CV Profesional ATS",
     amount: 17975,
+    tag: "Profesionalización de CV",
     startWhen: "ya recibió la ficha del Kit CV Profesional ATS y dice que quiere avanzar, contratarlo o pagarlo.",
     request: ["Enviá tu CV más una fotografía tuya para editar a:", "todotrabajoarg@gmail.com", "asunto: Kit CV"],
     payment: ["El precio base es de $17.975 ARS.", ...PAYMENT_DATA],
@@ -193,6 +194,7 @@ export const CHECKOUT_FLOWS: NonNullable<NonNullable<BotConfigPatch["checkout"]>
     key: "escaner_ats",
     label: "Escáner ATS",
     amount: 6975,
+    tag: "CV Analyzer",
     offer: [
       `Contamos con un Escáner ATS que nos permite evaluar qué tan preparado está tu CV para superar los filtros de selección de las empresas.
 

@@ -185,6 +185,8 @@ export const checkoutConfigSchema = z.object({
         key: z.string().regex(/^[a-z0-9_]{2,40}$/),
         label: z.string().trim().min(2).max(80),
         amount: z.number().positive().max(1e10),
+        /** Etiqueta que se suma al contacto cuando confirma que quiere avanzar (vacío = ninguna). */
+        tag: z.string().trim().max(30).default(""),
         /** Presentación fija (vacío = la presenta la IA con sus instrucciones). */
         offer: checkoutMessages.default([]),
         offerWhen: z.string().trim().max(300).default(""),

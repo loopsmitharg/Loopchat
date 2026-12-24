@@ -58,10 +58,8 @@ export function ContactDetail({ id }: { id: string }) {
                     name: fd.get("name"),
                     email: fd.get("email") || null,
                     notes: fd.get("notes") || null,
-                    tags: String(fd.get("tags") ?? "")
-                      .split(",")
-                      .map((t) => t.trim())
-                      .filter(Boolean),
+                    // solo si se editaron: un formulario abierto no debe borrar etiquetas que sumó el bot mientras tanto
+                    ...(fd.get("tags") === (e.currentTarget.elements.namedItem("tags") as HTMLInputElement).defaultValue ? {} : { tags: String(fd.get("tags") ?? "").split(",").map((t) => t.trim()).filter(Boolean) }),
                     ...(c.chatwootContactId ? {} : { phone: fd.get("phone") || null }),
                   },
                 });

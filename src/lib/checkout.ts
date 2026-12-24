@@ -12,7 +12,8 @@ export type CheckoutFlow = BotConfig["checkout"]["flows"][number];
 export const CHECKOUT_EVENTS = ["offer", "start", "email_sent", "payment_claimed", "credit_request"] as const;
 export type CheckoutEvent = { event: (typeof CHECKOUT_EVENTS)[number]; flow: string | null };
 export type CheckoutStep = "awaiting_email" | "awaiting_payment" | "done";
-export type CheckoutEffect = { messages: string[]; handoff: string | null };
+/** `tags`: etiquetas a sumar al contacto porque confirmó que quiere el servicio (nunca se quitan). */
+export type CheckoutEffect = { messages: string[]; handoff: string | null; tags: string[] };
 
 /** Estado guardado en la conversación (conversations.checkout). */
 export type CheckoutState = {
@@ -71,8 +72,8 @@ export function applyCheckoutEvent(flows: CheckoutFlow[], current: CheckoutState
   const byKey = (k: string | null) => flows.find((f) => f.key === k);
   if (key && st.last?.key === key) return { state: st, effect: st.last.effect };
   const none = { state: st, effect: null };
-  const apply = (patch: Partial<CheckoutState>, messages: string[], handoff: string | null = null) => {
-    const effect = { messages, handoff: handoff && reason(handoff) };
+  const apply = (patch: Partial<CheckoutState>, messages: string[], handoff: string | null = null, services: CheckoutFlow[] = []) => {
+    const effect = { messages, handoff: handoff && reason(handoff), tags: [...new Set(services.map((f) => f.tag).filter(Boolean))] };
     return { state: { ...st, ...patch, last: key ? { key, effect } : null }, effect };
   };
   const inFlow = (f: CheckoutFlow) => ({ flow: f.key, label: f.label, amount: f.amount });
@@ -84,14 +85,14 @@ export function applyCheckoutEvent(flows: CheckoutFlow[], current: CheckoutState
     const otherClaim = st.claimed && st.flow !== from.key ? ` Además avisó el pago de ${st.label}, sin verificar.` : "";
     // con un pago sin verificar queda pendiente, para que una persona lo pueda confirmar desde la ficha
     const patch: Partial<CheckoutState> = otherClaim ? {} : confirmed ? { ...inFlow(from), step: "done", claimed: false, paid: [...new Set([...st.paid, from.key])] } : { ...inFlow(from), step: "awaiting_payment", claimed: true };
-    return apply({ ...patch, credit: { from: from.label, to: to.label, balance } }, to.credit!.messages, `Pasa de ${from.label} a ${to.label}. ${paidStatus(from, confirmed)} ${to.credit!.note}${otherClaim}`.trim());
+    return apply({ ...patch, credit: { from: from.label, to: to.label, balance } }, to.credit!.messages, `Pasa de ${from.label} a ${to.label}. ${paidStatus(from, confirmed)} ${to.credit!.note}${otherClaim}`.trim(), [from, to]);
   };
 
   if (ev.event === "credit_request") {
     const to = byKey(ev.flow) ?? flows.find((f) => f.credit);
     const from = byKey(to?.credit?.from ?? null);
     if (!to || !from) return none;
-    if (isPaid(st, prior, to.key)) return apply({}, [], `Pide usar el crédito de ${from.label}, pero ya tiene un pago CONFIRMADO de ${to.label}: revisar si el crédito ya se usó.`);
+    if (isPaid(st, prior, to.key)) return apply({}, [], `Pide usar el crédito de ${from.label}, pero ya tiene un pago CONFIRMADO de ${to.label}: revisar si el crédito ya se usó.`, [from, to]);
     return credit(to, from);
   }
 
@@ -109,17 +110,17 @@ export function applyCheckoutEvent(flows: CheckoutFlow[], current: CheckoutState
     }
     // ya hay un pago hecho o por verificar: qué corresponde cobrar lo resuelve una persona
     const others = flows.filter((f) => known(f.key));
-    if (others.length) return apply({}, [], `Quiere avanzar con ${flow.label}. ${others.map((f) => paidStatus(f, isPaid(st, prior, f.key))).join(" ")} Revisar qué corresponde antes de cobrar.`);
-    return apply({ ...inFlow(flow), step: "awaiting_email", claimed: false, credit: null }, flow.request);
+    if (others.length) return apply({}, [], `Quiere avanzar con ${flow.label}. ${others.map((f) => paidStatus(f, isPaid(st, prior, f.key))).join(" ")} Revisar qué corresponde antes de cobrar.`, [flow]);
+    return apply({ ...inFlow(flow), step: "awaiting_email", claimed: false, credit: null }, flow.request, null, [flow]);
   }
 
   if (ev.event === "payment_claimed") {
     // el servicio en curso manda; si no hay ninguno, el que nombró el cliente
     const flow = (st.step && st.step !== "done" ? byKey(st.flow) : null) ?? byKey(ev.flow);
     if (!flow) return apply({}, [CLAIMED_REPLY], "Avisó un pago de un servicio de CV PENDIENTE, sin verificar. No hay una compra en curso: preguntar solo de qué servicio es.");
-    if (isPaid(st, prior, flow.key)) return apply({}, [], `Avisó un pago. ${paidStatus(flow, true)} Revisar si es un pago nuevo.`);
+    if (isPaid(st, prior, flow.key)) return apply({}, [], `Avisó un pago. ${paidStatus(flow, true)} Revisar si es un pago nuevo.`, [flow]);
     const noEmail = st.step === "awaiting_payment" && st.flow === flow.key ? "" : " No confirmó por chat el envío del correo.";
-    return apply({ ...inFlow(flow), step: "awaiting_payment", claimed: true, ...(st.flow === flow.key ? {} : { credit: null }) }, [CLAIMED_REPLY], `${paidStatus(flow, false)}${noEmail} ${flow.paidHandoffNote}`.trim());
+    return apply({ ...inFlow(flow), step: "awaiting_payment", claimed: true, ...(st.flow === flow.key ? {} : { credit: null }) }, [CLAIMED_REPLY], `${paidStatus(flow, false)}${noEmail} ${flow.paidHandoffNote}`.trim(), [flow]);
   }
 
   const flow = byKey(st.flow);
@@ -154,7 +155,7 @@ export function checkoutPrompt(flows: CheckoutFlow[], st: CheckoutState | null, 
   for (const f of flows) {
     const from = flows.find((x) => x.key === f.credit?.from);
     if (f.offer.length) lines.push(`- {"event":"offer","flow":"${f.key}"}: ${f.offerWhen}`);
-    lines.push(`- {"event":"start","flow":"${f.key}"}: ${f.startWhen}`);
+    lines.push(`- {"event":"start","flow":"${f.key}"}: ${f.startWhen} Preguntar el precio o pedir información NO cuenta.`);
     if (from) {
       lines.push(`- {"event":"credit_request","flow":"${f.key}"}: dice que ya pagó o ya hizo el ${from.label} y ahora quiere ${f.label}. Tiene prioridad sobre los demás eventos.`);
       if (isPaid(state, prior, from.key) || isClaimed(state, prior, from.key)) lines.push(`  IMPORTANTE: este cliente ya avisó o tiene registrado el pago de ${from.label}. Si quiere ${f.label}, informá "credit_request" enseguida: sin preguntas, sin ficha y sin pedirle otro pago.`);

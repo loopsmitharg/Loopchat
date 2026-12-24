@@ -51,7 +51,7 @@ describe("proceso de compra", () => {
 
   it("'ya pagué' deriva como pendiente, sin confirmar, en cualquier paso", () => {
     const a = run([["start", "kit_cv"], ["email_sent"], ["payment_claimed"]]);
-    expect(a.out[2]).toEqual({ messages: [CLAIMED_REPLY], handoff: expect.stringMatching(/Kit CV.*\$17\.975 PENDIENTE, sin verificar.*48 h/) });
+    expect(a.out[2]).toMatchObject({ messages: [CLAIMED_REPLY], handoff: expect.stringMatching(/Kit CV.*\$17\.975 PENDIENTE, sin verificar.*48 h/) });
     expect(a.state).toMatchObject({ step: "awaiting_payment", claimed: true, paid: [] });
     // antes de avisar el correo: no salen los datos de pago y la persona sabe que falta el correo
     const b = run([["start", "kit_cv"], ["payment_claimed"]]).out[1]!;
@@ -119,6 +119,17 @@ describe("proceso de compra", () => {
       const a = applyCheckoutEvent(flows, st, { event, flow: null }, "same");
       expect(applyCheckoutEvent(flows, a.state, { event, flow: null }, "same")).toEqual(a);
     }
+  });
+
+  it("etiquetas: solo al confirmar que quiere el servicio, no al consultar", () => {
+    const tags = (e: Parameters<typeof run>[0], from: CheckoutState | null = null, prior?: PriorPayments) => run(e, from, prior).out.map((x) => x?.tags ?? null);
+    const [K, A] = ["Profesionalización de CV", "CV Analyzer"];
+    // presentar el escáner (consulta) no etiqueta; el "sí" sí; el envío del correo no repite
+    expect(tags([["offer", "escaner_ats"], ["start", "escaner_ats"], ["start", "escaner_ats"], ["email_sent"]])).toEqual([[], [A], null, []]);
+    expect(tags([["start", "kit_cv"], ["offer", "escaner_ats"], ["start", "escaner_ats"]])).toEqual([[K], [], [A]]);
+    expect(tags([["start", "kit_cv"]], null, { paid: ["escaner_ats"], claimed: [] })).toEqual([[A, K]]);
+    expect(tags([["payment_claimed"]])).toEqual([[]]);
+    expect(checkoutPrompt(flows, null)).toContain("Preguntar el precio o pedir información NO cuenta");
   });
 
   it("la IA no recibe el alias ni las 48 h, y no puede escribir los datos de pago", () => {

@@ -5,11 +5,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 vi.mock("@/lib/message-split", async (orig) => ({ ...(await orig<typeof import("@/lib/message-split")>()), typingDelayMs: () => 5 }));
 
 import { db } from "@/server/db";
-import { conversations, tasks } from "@/server/db/schema";
+import { contacts, conversations, tasks } from "@/server/db/schema";
 import { createAiConnection } from "@/server/services/ai-connections";
 import { createBot, publishBot, setBotStatus } from "@/server/services/bots";
 import { createProduct, setBotProducts } from "@/server/services/products";
 import { confirmCheckoutPayment } from "@/server/services/checkout";
+import { addContactTags } from "@/server/services/contacts";
 import { setAttentionMode, setConversationStatus } from "@/server/services/conversations";
 import { CLAIMED_REPLY } from "@/lib/checkout";
 import type { Ctx } from "@/server/authz/context";
@@ -85,6 +86,8 @@ async function chat() {
       await settle();
       return { r, out: await fresh() };
     },
+    contact: async () => (await db.query.contacts.findFirst({ where: eq(contacts.id, (await conv()).contactId) }))!,
+    phone,
     tasks: async () => db.select().from(tasks).where(eq(tasks.tenantId, A.id)),
   };
 }
@@ -182,6 +185,57 @@ describe("Escáner ATS", () => {
     expect(await c.conv()).toMatchObject({ attentionMode: "requested", checkout: { flow: "escaner_ats", step: "awaiting_payment", claimed: true, paid: [] } });
     expect(handoffs(await c.tasks())).toEqual([expect.stringMatching(/\$6\.975 PENDIENTE, sin verificar/)]);
     expect((await c.confirm()).r.note).toMatch(/revisá el crédito/);
+  });
+});
+
+describe("etiquetas del contacto", () => {
+  const K = "Profesionalización de CV";
+  const A = "CV Analyzer";
+
+  it("un servicio: consultar no etiqueta; confirmar sí, sin esperar el pago; repetir no duplica ni borra otras", async () => {
+    const c = await chat();
+    await c.say("cuánto sale el escáner?", ev("offer", "escaner_ats"));
+    expect((await c.contact()).tags).toEqual([]);
+    await db.update(contacts).set({ tags: ["mayorista"] }).where(eq(contacts.id, (await c.contact()).id));
+    await c.say("sí, quiero", ev("start", "escaner_ats"));
+    expect((await c.contact()).tags).toEqual(["mayorista", A]);
+    await c.say("sí, quiero", ev("start", "escaner_ats"));
+    await c.say("listo, enviado", ev("email_sent"));
+    await c.say("ya pagué", ev("payment_claimed"));
+    expect((await c.contact()).tags).toEqual(["mayorista", A]);
+  });
+
+  it("los dos servicios sin pagar: quedan ambas", async () => {
+    const c = await chat();
+    await c.say("quiero el kit", ev("start", "kit_cv"));
+    await c.say("mejor contame el escáner", ev("offer", "escaner_ats"));
+    expect((await c.contact()).tags).toEqual([K]);
+    await c.say("dale, el escáner", ev("start", "escaner_ats"));
+    expect((await c.contact()).tags).toEqual([K, A]);
+  });
+
+  it("Kit después de pagar el Escáner: suma la etiqueta y deriva en el mismo mensaje", async () => {
+    const c = await chat();
+    await c.say("info escáner", ev("offer", "escaner_ats"));
+    await c.say("sí", ev("start", "escaner_ats"));
+    await c.say("enviado", ev("email_sent"));
+    await c.confirm();
+    await setAttentionMode(c.ctx, (await c.conv()).id, { mode: "bot" });
+    expect(await c.say("quiero el kit", ev("start", "kit_cv"))).toEqual([...kit.credit!.messages!, TRANSFER_MESSAGE]);
+    expect((await c.conv()).attentionMode).toBe("requested");
+    expect((await c.contact()).tags).toEqual([A, K]);
+  });
+
+  it("no cruza empresas, y eventos simultáneos o con otras mayúsculas no duplican", async () => {
+    const c = await chat();
+    await c.say("hola", { reply: "Hola!" });
+    const mine = await c.contact();
+    const [other] = await db.insert(contacts).values({ tenantId: c.other.tenantId, name: "Otra empresa", phoneE164: c.phone }).returning();
+    expect(await addContactTags(db, c.ctx.tenantId, other.id, [A])).toEqual([]);
+    await c.say("quiero el kit", ev("start", "kit_cv"));
+    expect((await db.query.contacts.findFirst({ where: eq(contacts.id, other.id) }))!.tags).toEqual([]);
+    await Promise.all(Array.from({ length: 8 }, (_, i) => addContactTags(db, c.ctx.tenantId, mine.id, [A, i % 2 ? K : K.toUpperCase()])));
+    expect((await c.contact()).tags).toEqual([K, A]);
   });
 });
 

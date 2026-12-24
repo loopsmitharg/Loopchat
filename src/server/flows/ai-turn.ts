@@ -12,6 +12,7 @@ import { searchKnowledge } from "../services/knowledge";
 import { getCatalogItems, searchCatalog, type CatalogItem } from "../services/products";
 import { checkCommercialClaims } from "@/lib/commercial-guard";
 import { applyCheckoutEvent, checkoutPrompt, mentionsProtected, waitingReply, type CheckoutEffect, type CheckoutEvent, type CheckoutState, type PriorPayments } from "@/lib/checkout";
+import { addContactTags } from "../services/contacts";
 import { activeLeadFields, applyCollectedLeadData } from "../services/lead-fields";
 import { createOpportunity, updateOpportunity } from "../services/opportunities";
 import { createTask } from "../services/tasks";
@@ -257,6 +258,7 @@ export async function runAiTurn(env: TurnEnv): Promise<{ result: AiNodeResult; l
     if (r.effect) {
       log.tools.push("checkout");
       log.actions.push({ kind: env.dryRun ? "simulated" : "executed", text: `Proceso de compra: ${decision.checkout.event}${checkout.label ? ` (${checkout.label})` : ""}` });
+      if (r.tags.length) log.actions.push({ kind: env.dryRun ? "simulated" : "executed", text: `${env.dryRun ? "Agregaría" : "Agregó"} etiqueta: ${r.tags.join(", ")}` });
       decision.reply = r.effect.messages.join("\n---\n") || null;
       decision.handoff = null;
       decision.task = null;
@@ -435,17 +437,18 @@ async function advanceCheckout(env: TurnEnv, flows: BotSettings["config"]["check
   if (env.dryRun || !env.conversationId) {
     const r = applyCheckoutEvent(flows, seen, ev, key, prior);
     if (env.simState) env.simState.checkout = r.state;
-    return r;
+    return { ...r, tags: r.effect?.tags ?? [] };
   }
   const convId = env.conversationId;
   const owner = { botId: env.authority?.botId ?? null, versionId: env.versionId ?? null };
   return withBotAuthority(env.authority, async (tx) => {
     const cur = (await tx.query.conversations.findFirst({ columns: { checkout: true }, where: and(eq(conversations.id, convId), eq(conversations.tenantId, env.tenantId)) }))?.checkout ?? null;
     const r = applyCheckoutEvent(flows, cur, ev, key, prior);
-    if (!r.effect) return r;
+    if (!r.effect) return { ...r, tags: [] };
     const state = { ...r.state, ...owner };
     await tx.update(conversations).set({ checkout: state }).where(and(eq(conversations.id, convId), eq(conversations.tenantId, env.tenantId)));
-    return { ...r, state };
+    const tags = env.contactId ? await addContactTags(tx, env.tenantId, env.contactId, r.effect.tags) : [];
+    return { ...r, state, tags };
   });
 }
 

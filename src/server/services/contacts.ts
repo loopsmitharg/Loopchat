@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { toE164 } from "@/lib/phone";
-import { db } from "../db";
+import { db, type DB, type Tx } from "../db";
 import { contacts, conversations, opportunities } from "../db/schema";
 import { actorUserId, assertCan, type Ctx } from "../authz/context";
 import { badRequest, conflict, notFound } from "../http/errors";
@@ -76,6 +76,21 @@ export async function createContact(ctx: Ctx, input: z.input<typeof contactInput
     .returning();
   await audit({ tenantId: ctx.tenantId, actorUserId: actorUserId(ctx), action: "contact.created", targetType: "contact", targetId: c.id });
   return c;
+}
+
+/** Suma etiquetas sin tocar las que ya tiene ni duplicarlas (ignora mayúsculas). Devuelve las agregadas. */
+export async function addContactTags(tx: Tx | DB, tenantId: string, contactId: string, tags: string[]): Promise<string[]> {
+  const added: string[] = [];
+  for (const tag of tags) {
+    // una sola sentencia por etiqueta: dos eventos simultáneos no se pisan ni duplican
+    const r = await tx
+      .update(contacts)
+      .set({ tags: sql`array_append(${contacts.tags}, ${tag}::text)`, updatedAt: new Date() })
+      .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, tenantId), sql`not exists (select 1 from unnest(${contacts.tags}) t where lower(t) = lower(${tag}::text))`))
+      .returning({ id: contacts.id });
+    if (r.length) added.push(tag);
+  }
+  return added;
 }
 
 export async function updateContact(ctx: Ctx, id: string, input: Partial<z.input<typeof contactInputSchema>>) {
