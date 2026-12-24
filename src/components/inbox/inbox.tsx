@@ -5,11 +5,13 @@ import { X } from "lucide-react";
 import { useCan } from "@/components/shell/app-shell";
 import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/states";
-import { api, useApi } from "@/lib/api-client";
+import { useApi } from "@/lib/api-client";
 import { ChatPanel } from "./chat-panel";
 import { ContextPanel } from "./context-panel";
 import { ConversationList, type ListFilters } from "./conversation-list";
 import type { ConvDetail, ConvList, Member } from "./types";
+
+const LIST_PAGE = 30;
 
 type Pipeline = { id: string; stages: { id: string; name: string; kind: string }[] };
 
@@ -29,19 +31,21 @@ export function Inbox({ hasChannel }: { hasChannel: boolean }) {
   const [filters, setFilters] = useState<ListFilters>({ assignee: "all", status: "open", mode: "all", q: "" });
   const q = useDebounced(filters.q, 300);
   const [contextOpen, setContextOpen] = useState(false);
-  const [extra, setExtra] = useState<ConvList["items"]>([]);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [limit, setLimit] = useState(LIST_PAGE);
+  const [shown, setShown] = useState<{ query: string; data: ConvList } | null>(null);
   const canWriteOpp = useCan("opportunity:write");
 
-  const listUrl = `/api/v1/conversations?${new URLSearchParams({ assignee: filters.assignee, status: filters.status, mode: filters.mode, q })}`;
-  const list = useApi<ConvList>(listUrl, { pollMs: 5000 });
+  const query = new URLSearchParams({ assignee: filters.assignee, status: filters.status, mode: filters.mode, q }).toString();
+  const list = useApi<ConvList>(`/api/v1/conversations?${query}&limit=${limit}`, { pollMs: 5000 });
+  // al pedir más, se sigue viendo lo ya cargado hasta que llega la lista más larga
+  if (list.data && list.data !== shown?.data) setShown({ query, data: list.data });
   const detail = useApi<ConvDetail>(selectedId ? `/api/v1/conversations/${selectedId}` : null, { pollMs: 4000 });
   const members = useApi<{ members: Member[] }>("/api/v1/members");
   const pipelines = useApi<Pipeline[]>("/api/v1/pipelines");
 
   const onFilters = useCallback((f: ListFilters) => {
     setFilters(f);
-    setExtra([]);
+    setLimit(LIST_PAGE);
   }, []);
 
   const select = (id: string | null) => {
@@ -51,37 +55,27 @@ export function Inbox({ hasChannel }: { hasChannel: boolean }) {
     router.replace(`/conversaciones${sp.size ? `?${sp}` : ""}`, { scroll: false });
   };
 
-  const merged = list.data ? { ...list.data, items: [...list.data.items, ...extra.filter((e) => !list.data!.items.some((i) => i.id === e.id))] } : null;
+  const items = list.data ?? (shown?.query === query ? shown.data : null);
   const oppPipeline = detail.data?.opportunities[0]?.pipelineId;
   const stages = (pipelines.data?.find((p) => p.id === oppPipeline) ?? pipelines.data?.[0])?.stages ?? [];
 
   return (
     <div className="flex h-[calc(100dvh-56px)] min-h-0">
       <div className={cn("w-full shrink-0 border-r border-border bg-surface lg:w-[340px]", selectedId ? "hidden lg:block" : "block")}>
-        {!hasChannel && merged?.items.length === 0 ? (
+        {!hasChannel && items?.items.length === 0 ? (
           <EmptyState title="Todavía no conectaste WhatsApp" description="Un administrador debe conectar el número oficial de Meta en Configuración → WhatsApp." />
         ) : (
           <ConversationList
-            data={merged}
-            loading={list.loading}
+            data={items}
+            loading={list.loading && !items}
             error={list.error?.message ?? null}
             filters={filters}
             onFilters={onFilters}
             selectedId={selectedId}
             onSelect={(id) => select(id)}
             onRetry={() => void list.reload()}
-            loadingMore={loadingMore}
-            onLoadMore={async () => {
-              const before = merged?.items.at(-1)?.lastMessageAt;
-              if (!before) return;
-              setLoadingMore(true);
-              try {
-                const more = await api<ConvList>(`${listUrl}&before=${encodeURIComponent(before)}`);
-                setExtra((x) => [...x, ...more.items]);
-              } finally {
-                setLoadingMore(false);
-              }
-            }}
+            loadingMore={list.loading}
+            onLoadMore={() => setLimit((n) => n + LIST_PAGE)}
           />
         )}
       </div>

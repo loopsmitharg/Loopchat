@@ -43,10 +43,11 @@ function Attachment({ a }: { a: ThreadMessage["attachments"][number] }) {
   );
 }
 
-export function Thread({ messages, onRetry, retrying }: { messages: ThreadMessage[]; onRetry: (localId: string) => void; retrying: string | null }) {
+/** Sin `onRetry` el hilo es de solo lectura (conversaciones previas). */
+export function Thread({ messages, onRetry, retrying = null, label = "Mensajes" }: { messages: ThreadMessage[]; onRetry?: (localId: string) => void; retrying?: string | null; label?: string }) {
   const days = messages.map((m) => formatDate(m.createdAt));
   return (
-    <ol className="flex flex-col gap-1.5 px-3 py-4 sm:px-5" aria-label="Mensajes">
+    <ol className="flex flex-col gap-1.5 px-3 py-4 sm:px-5" aria-label={label}>
       {messages.map((m, i) => {
         const day = days[i];
         const showDay = i === 0 || day !== days[i - 1];
@@ -89,7 +90,7 @@ export function Thread({ messages, onRetry, retrying }: { messages: ThreadMessag
               {m.status === "failed" ? (
                 <span className="flex flex-wrap items-center gap-2 px-1 text-[12px] text-danger" role="alert">
                   No se envió{m.error ? `: ${m.error}` : ""}
-                  {m.retryable && m.localId ? (
+                  {m.retryable && m.localId && onRetry ? (
                     <button type="button" onClick={() => onRetry(m.localId!)} disabled={retrying === m.localId} className="inline-flex items-center gap-1 font-medium underline underline-offset-2">
                       <RotateCcw className="size-3" aria-hidden /> {retrying === m.localId ? "Reintentando…" : "Reintentar"}
                     </button>

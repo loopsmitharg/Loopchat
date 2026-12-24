@@ -15,7 +15,7 @@ export type ConvListItem = {
   lastFailed: boolean;
 };
 
-export type ConvList = { items: ConvListItem[]; hasMore: boolean; nextBefore: string | null; counts: { open: number; pending: number; unassigned: number; mine: number } };
+export type ConvList = { items: ConvListItem[]; hasMore: boolean; counts: { open: number; pending: number; unassigned: number; mine: number } };
 
 export type ThreadMessage = {
   key: string;
@@ -39,7 +39,9 @@ export type ConvDetail = {
   contact: { id: string; name: string; phoneE164: string | null; email: string | null; tags: string[] } | null;
   thread: ThreadMessage[];
   remoteError: string | null;
-  hasOlder: boolean;
+  olderCursor: string | null;
+  /** Conversaciones previas del mismo contacto y canal (de la más reciente a la más vieja). */
+  previous: { id: string; status: ConvListItem["status"]; lastMessageAt: string | null }[];
   window: { open: boolean; closesAt: string | null; reason: string | null };
   notes: { id: string; body: string; authorName: string | null; createdAt: string }[];
   activity: { id: string; kind: string; actorKind: string; actorName: string | null; reason: string | null; createdAt: string }[];
@@ -50,6 +52,9 @@ export type ConvDetail = {
   /** Equipo de chatbots que atiende la conversación (el bot activo es distinto del responsable). */
   team: { id: string; name: string; version: number; activeBot: { id: string; name: string; role: string } | null; bots: { id: string; name: string; role: string }[] } | null;
 };
+
+/** Página de mensajes anteriores de una conversación. */
+export type ThreadPage = Pick<ConvDetail, "thread" | "olderCursor" | "remoteError">;
 
 export type LeadValue = { key: string; label: string; type: "text" | "number" | "choice"; options: string[]; value: string | null; source: "bot" | "user" | null; updatedAt: string | null };
 

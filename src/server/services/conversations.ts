@@ -1,11 +1,12 @@
 import "server-only";
-import { and, desc, eq, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db";
 import { botTeams, botTransfers, botVersions, contacts, type ConversationBotState, conversationActivity, conversations, flowRuns, messages, user as userTable, ATTENTION_MODES } from "../db/schema";
 import { actorUserId, assertCan, type Ctx } from "../authz/context";
 import { getTenantChatwoot } from "../chatwoot/tenant-client";
 import { ChatwootError } from "../chatwoot/client";
+import type { CwApiMessage } from "../chatwoot/types";
 import { badRequest, forbidden, notFound, upstream } from "../http/errors";
 import { windowState, cancelActiveRuns } from "./outbound";
 import { listConversationNotes } from "./notes";
@@ -17,15 +18,16 @@ import { contactLeadSummary } from "./lead-fields";
 import { settingsFromVersion } from "../flows/settings";
 import { botOfNode, loadTeamVersion, nodeOfBot, pinnedBotVersion, teamHelpers } from "../teams/orchestrator";
 
+const PAGE = 30;
+
 export const listFiltersSchema = z.object({
   status: z.enum(["open", "pending", "resolved", "snoozed", "all"]).default("open"),
   mode: z.enum([...ATTENTION_MODES, "all"]).default("all"),
   assignee: z.enum(["mine", "unassigned", "all"]).default("all"),
   q: z.string().max(80).optional(),
-  before: z.string().datetime().optional(),
+  /** Cantidad de chats a mostrar: "Cargar más" la agranda (sin cursor no se saltean chats que cambian de lugar). */
+  limit: z.coerce.number().int().min(1).max(5000).default(PAGE),
 });
-
-const PAGE = 30;
 
 export async function listConversations(ctx: Ctx, input: z.input<typeof listFiltersSchema>) {
   assertCan(ctx, "conversation:read");
@@ -40,7 +42,6 @@ export async function listConversations(ctx: Ctx, input: z.input<typeof listFilt
     const digits = q.replace(/\D/g, "");
     filters.push(or(ilike(contacts.name, `%${q}%`), digits.length >= 3 ? ilike(contacts.phoneE164, `%${digits}%`) : sql`false`, ilike(conversations.lastMessagePreview, `%${q}%`))!);
   }
-  if (f.before) filters.push(lt(conversations.lastMessageAt, new Date(f.before)));
   const rows = await db
     .select({
       id: conversations.id,
@@ -62,9 +63,9 @@ export async function listConversations(ctx: Ctx, input: z.input<typeof listFilt
     .innerJoin(contacts, eq(contacts.id, conversations.contactId))
     .leftJoin(userTable, eq(userTable.id, conversations.assigneeUserId))
     .where(and(...filters))
-    .orderBy(sql`${conversations.lastMessageAt} desc nulls last`)
-    .limit(PAGE + 1);
-  const items = rows.slice(0, PAGE);
+    .orderBy(sql`${conversations.lastMessageAt} desc nulls last`, desc(conversations.id))
+    .limit(f.limit + 1);
+  const items = rows.slice(0, f.limit);
   const counts = await db
     .select({
       open: sql<number>`count(*) filter (where ${conversations.status} = 'open')::int`,
@@ -74,7 +75,7 @@ export async function listConversations(ctx: Ctx, input: z.input<typeof listFilt
     })
     .from(conversations)
     .where(eq(conversations.tenantId, ctx.tenantId));
-  return { items, hasMore: rows.length > PAGE, nextBefore: items.length ? items[items.length - 1].lastMessageAt : null, counts: counts[0] };
+  return { items, hasMore: rows.length > f.limit, counts: counts[0] };
 }
 
 async function loadConv(ctx: Ctx, id: string) {
@@ -100,27 +101,53 @@ export type ThreadMessage = {
   retryable: boolean;
 };
 
-export async function getConversationDetail(ctx: Ctx, id: string, opts: { before?: number } = {}) {
-  assertCan(ctx, "conversation:read");
-  const conv = await loadConv(ctx, id);
-  const contact = await db.query.contacts.findFirst({ where: eq(contacts.id, conv.contactId) });
-  const assignee = conv.assigneeUserId ? await db.query.user.findFirst({ where: eq(userTable.id, conv.assigneeUserId) }) : null;
+/** Chatwoot entrega los mensajes de a 20 (message_finder.rb), contando también los internos que acá no se muestran. */
+const CW_PAGE = 20;
+/** Mensajes visibles que se intentan reunir por página y tope de páginas de Chatwoot para lograrlo. */
+const MIN_VISIBLE = 10;
+const MAX_CW_PAGES = 5;
 
-  let remote: Awaited<ReturnType<Awaited<ReturnType<typeof getTenantChatwoot>>["client"]["listMessages"]>> | null = null;
+/** Cursor `<id del mensaje más antiguo leído>_<su hora en segundos>`: id para Chatwoot, hora para los envíos sin id. */
+export const threadCursorSchema = z.string().regex(/^\d{1,10}_\d{1,12}$/, "Cursor inválido.");
+const parseCursor = (c: string) => ({ id: Number(c.split("_")[0]), at: Number(c.split("_")[1]) });
+
+export type ThreadPage = { thread: ThreadMessage[]; olderCursor: string | null; remoteError: string | null };
+
+/** Una página del hilo, de más viejo a más nuevo. Recorrer los cursores entrega cada mensaje exactamente una vez. */
+async function threadPage(ctx: Ctx, conv: typeof conversations.$inferSelect, cursor?: string): Promise<ThreadPage> {
+  const contact = await db.query.contacts.findFirst({ columns: { name: true }, where: and(eq(contacts.id, conv.contactId), eq(contacts.tenantId, ctx.tenantId)) });
+  const from = cursor ? parseCursor(cursor) : null;
+  let next = from;
+  let exhausted = false;
   let remoteError: string | null = null;
+  const remoteMsgs: CwApiMessage[] = [];
   try {
     const { client } = await getTenantChatwoot(ctx.tenantId);
-    remote = await client.listMessages(conv.chatwootConversationId, opts.before);
+    for (let i = 0; i < MAX_CW_PAGES && !exhausted && remoteMsgs.length < MIN_VISIBLE; i++) {
+      const { payload } = await client.listMessages(conv.chatwootConversationId, next?.id);
+      if (payload.length) {
+        const oldest = payload.reduce((a, b) => (b.id < a.id ? b : a));
+        next = { id: oldest.id, at: oldest.created_at };
+      }
+      exhausted = payload.length < CW_PAGE;
+      remoteMsgs.unshift(...payload.filter((m) => !m.private && m.message_type !== 2));
+    }
   } catch (e) {
     remoteError = e instanceof ChatwootError ? "No se pudo obtener el historial desde el motor de mensajería. Reintentá en unos segundos." : (e as Error).message;
+    // página anterior a medias: no se entrega, para que reintentar no saltee ni repita mensajes
+    if (cursor) return { thread: [], olderCursor: cursor, remoteError };
+    remoteMsgs.length = 0;
+    next = null;
   }
-
-  const remoteMsgs = (remote?.payload ?? []).filter((m) => !m.private && m.message_type !== 2);
+  // envíos sin id de Chatwoot (pendientes o fallidos): van solo en la página que cubre su hora
+  const unsent = [isNull(messages.chatwootMessageId)];
+  if (from) unsent.push(lt(messages.createdAt, new Date(from.at * 1000)));
+  if (!exhausted && next) unsent.push(gte(messages.createdAt, new Date(next.at * 1000)));
   const locals = await db
     .select({ m: messages, authorName: userTable.name })
     .from(messages)
     .leftJoin(userTable, eq(userTable.id, messages.authorUserId))
-    .where(and(eq(messages.tenantId, ctx.tenantId), eq(messages.conversationId, conv.id), or(inArray(messages.chatwootMessageId, remoteMsgs.length ? remoteMsgs.map((m) => m.id) : [-1]), isNull(messages.chatwootMessageId))!));
+    .where(and(eq(messages.tenantId, ctx.tenantId), eq(messages.conversationId, conv.id), or(inArray(messages.chatwootMessageId, remoteMsgs.length ? remoteMsgs.map((m) => m.id) : [-1]), and(...unsent))!));
   const byCw = new Map(locals.filter((l) => l.m.chatwootMessageId).map((l) => [l.m.chatwootMessageId!, l]));
 
   const thread: ThreadMessage[] = remoteMsgs.map((m) => {
@@ -166,6 +193,38 @@ export async function getConversationDetail(ctx: Ctx, id: string, opts: { before
     });
   }
   thread.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return { thread, olderCursor: exhausted || !next ? null : `${next.id}_${next.at}`, remoteError };
+}
+
+/** Página del hilo de UNA conversación. El permiso se verifica acá para cada conversación que se pide. No marca como leído. */
+export async function getThreadPage(ctx: Ctx, id: string, cursor?: string): Promise<ThreadPage> {
+  assertCan(ctx, "conversation:read");
+  return threadPage(ctx, await loadConv(ctx, id), cursor ? threadCursorSchema.parse(cursor) : undefined);
+}
+
+/** Conversaciones previas del mismo contacto, empresa y canal, de la más reciente a la más vieja. Solo lectura. */
+async function previousConversations(ctx: Ctx, conv: typeof conversations.$inferSelect) {
+  // número eliminado de Loopchat: queda la bandeja como identidad del canal; sin ninguna de las dos no se asume nada
+  const sameChannel = conv.channelConnectionId
+    ? eq(conversations.channelConnectionId, conv.channelConnectionId)
+    : conv.chatwootInboxId
+      ? and(isNull(conversations.channelConnectionId), eq(conversations.chatwootInboxId, conv.chatwootInboxId))
+      : null;
+  if (!sameChannel) return [];
+  return db
+    .select({ id: conversations.id, status: conversations.status, lastMessageAt: conversations.lastMessageAt })
+    .from(conversations)
+    // el número de conversación de Chatwoot es correlativo por empresa: ordena aunque se haya sincronizado tarde
+    .where(and(eq(conversations.tenantId, ctx.tenantId), eq(conversations.contactId, conv.contactId), sameChannel, lt(conversations.chatwootConversationId, conv.chatwootConversationId)))
+    .orderBy(desc(conversations.chatwootConversationId));
+}
+
+export async function getConversationDetail(ctx: Ctx, id: string) {
+  assertCan(ctx, "conversation:read");
+  const conv = await loadConv(ctx, id);
+  const contact = await db.query.contacts.findFirst({ where: eq(contacts.id, conv.contactId) });
+  const assignee = conv.assigneeUserId ? await db.query.user.findFirst({ where: eq(userTable.id, conv.assigneeUserId) }) : null;
+  const [page, previous] = await Promise.all([threadPage(ctx, conv), previousConversations(ctx, conv)]);
 
   const [notes, activity, opps, activeRun, leadData] = await Promise.all([
     listConversationNotes(ctx, conv.id),
@@ -197,9 +256,8 @@ export async function getConversationDetail(ctx: Ctx, id: string, opts: { before
     team,
     conversation: { ...conv, assigneeName: assignee?.name ?? null },
     contact,
-    thread,
-    remoteError,
-    hasOlder: remoteMsgs.length >= 20,
+    ...page,
+    previous,
     window: { open: win.open, closesAt: "closesAt" in win ? (win.closesAt ?? null) : null, reason: win.open ? null : win.reason },
     notes,
     activity,

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowLeft, Bot, CheckCircle2, Clock, Hand, Info, PanelRightOpen, PauseCircle, RotateCcw, ShieldAlert, UserCheck, UserMinus, Users } from "lucide-react";
 import { useCan, useSession } from "@/components/shell/app-shell";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,7 @@ import { formatTime } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { Composer } from "./composer";
 import { HANDOFF_LABEL, MODE_LABEL, STATUS_LABEL } from "./labels";
-import { Thread } from "./thread";
+import { ThreadHistory } from "./thread-history";
 import type { ConvDetail, Member } from "./types";
 
 export function ChatPanel({
@@ -41,12 +41,6 @@ export function ChatPanel({
   const canBot = useCan("conversation:bot_control");
   const canStatus = useCan("conversation:status");
   const [retrying, setRetrying] = useState<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const lastKey = detail?.thread.at(-1)?.key;
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [lastKey, detail?.conversation.id]);
 
   if (loading && !detail) return <SkeletonRows rows={5} />;
   if (error && !detail) return <ErrorState description={error} onRetry={onChanged} />;
@@ -196,25 +190,23 @@ export function ChatPanel({
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto bg-background" aria-live="polite">
-        <Thread
-          messages={detail.thread}
-          retrying={retrying}
-          onRetry={async (id) => {
-            setRetrying(id);
-            try {
-              await api(`/api/v1/messages/${id}/retry`, { body: {} });
-              toast.push("success", "Mensaje reenviado.");
-            } catch (e) {
-              toast.push("error", (e as ApiError).message);
-            } finally {
-              setRetrying(null);
-              onChanged();
-            }
-          }}
-        />
-        <div ref={bottomRef} />
-      </div>
+      <ThreadHistory
+        key={`hilo-${conv.id}`}
+        detail={detail}
+        retrying={retrying}
+        onRetry={async (id) => {
+          setRetrying(id);
+          try {
+            await api(`/api/v1/messages/${id}/retry`, { body: {} });
+            toast.push("success", "Mensaje reenviado.");
+          } catch (e) {
+            toast.push("error", (e as ApiError).message);
+          } finally {
+            setRetrying(null);
+            onChanged();
+          }
+        }}
+      />
       <Composer
         key={conv.id}
         conversationId={conv.id}

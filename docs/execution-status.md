@@ -23,6 +23,13 @@ Leyenda: `IMPLEMENTED` código completo · `VERIFIED_LOCAL` pruebas locales auto
 | 12 QA, seguridad, responsive | VERIFIED_LOCAL | Pruebas reales listadas en `qa-final.md` |
 | 13 Ship V1 | **VERIFIED_LOCAL / BLOCKED_EXTERNAL** (no `SHIPPED`) | Despliegue y validación real requieren VPS, dominio, Meta y claves IA |
 
+## Historial de chats: "Ver mensajes anteriores" (2026-12-24) — rama `claude/loopchat-historial`, sin desplegar
+
+- IMPLEMENTED / VERIFIED_LOCAL: páginas anteriores, conversaciones previas del mismo contacto, empresa y canal en bloques con fecha y estado, y los tres errores de paginación. Detalle: `docs/diagnostico-historial.md`. Sin migración.
+- Probado con datos ficticios: 65 mensajes, avisos internos (también páginas enteras), chat resuelto y nuevo, recarga, reapertura, envíos fallidos, mensajes que llegan mientras se lee, otra empresa, otro canal y otro contacto.
+- Local: typecheck y lint OK, unit + integración 305/306 (falla `ssrf.test.ts` 'localhost.', previa a este cambio, por el DNS del contenedor), Playwright 28/28, build OK.
+- BLOCKED_EXTERNAL: auditoría de producción (`scripts/vps/audit-readonly.sh`); falta acceso al VPS. NOT_DONE: verificar qué versión corre y despliegue.
+
 ## Espera para juntar mensajes seguidos + Todo Trabajo sin "Alex" (2026-12-04) — desplegado `a7226bb`
 
 - Opción por bot `operation.waitForMoreSeconds` (0 por defecto, sin cambio para otras empresas): la respuesta se programa N s después del último mensaje del cliente; si llegan más, la espera se corre y se responde una sola vez (el disparador pasa a ser el último mensaje; el historial trae todos). Sin interfaz por ahora: se configura por script.
